@@ -9,9 +9,9 @@ on top of it, in their order, with `git am`. The kernel of omarchy-tab-s2 2.1.0 
 `6.12.114-00106-gd30e37ad41ab`: that tree with the first ten patches, built with the
 configuration of `config/` (in the fork) as it was then. `0011` and `0012` (2026-11-27) are in
 omarchy-tab-s2 2.2.0, kernel `6.12.114-00108-gc93ed45fae21`. `0013` to `0015` (2026-11-28) are in
-omarchy-tab-s2 2.3.0, kernel `6.12.114-00111-gf7ecf369ac08`. `0016` to `0019` (2026-11-28) are in no
-release yet: they were tested on the reference tablet (SM-T715) on 2026-11-28, with test kernels
-built from `0001` to `0018`, then `0001` to `0019`, and the configuration of `config/` as it is now.
+omarchy-tab-s2 2.3.0, kernel `6.12.114-00111-gf7ecf369ac08`. `0016` to `0019` (2026-11-28) are in
+omarchy-tab-s2 2.4.0, kernel `6.12.114-00115-g4c339c7f28b8`, built with the configuration of
+`config/` as it is now.
 
 ## The patches
 
@@ -98,7 +98,7 @@ the choice ends with dual role), `CONFIG_USB_XHCI_HCD`, `CONFIG_USB_XHCI_PLATFOR
 `CONFIG_SCSI=y`, and as modules the class drivers a USB host needs: SCSI disks, usb-storage, UAS,
 NTFS3, HID multitouch, Logitech and Apple HID, usbnet with CDC Ethernet, CDC NCM and RNDIS host,
 AX88179 and RTL8152, USB audio, CDC ACM, USB serial (FTDI, CP210x, CH341, PL2303), UVC. Since
-2026-11-28 (patches `0016` to `0018`, in no release yet) it also adds `CONFIG_V4L_MEM2MEM_DRIVERS=y`
+2026-11-28 (patches `0016` to `0018`, in omarchy-tab-s2 2.4.0) it also adds `CONFIG_V4L_MEM2MEM_DRIVERS=y`
 and `CONFIG_VIDEO_SAMSUNG_S5P_MFC=m` (the MFC, `0016`), `CONFIG_CM36652=m` (the ambient light
 sensor, `0017`) and `CONFIG_EXT4_FS_SECURITY=y` (security.* extended attributes on ext4, so the
 root keeps file capabilities; the 32-bit release builds without them). The build's
@@ -145,8 +145,13 @@ Three inputs are not made by the script:
 - the identity: the script's defaults (`#1 t715-arm64@port`, `Sat Nov 21 12:00:00 UTC 2026`).
 
 With these, the `Image`, the device trees and the modules are the release's, byte for byte. For
-2.3.0 this was checked on 2026-11-28 against `usr/lib/t715-golden/kernel.slot` of
-`omarchy-arm64.img`, with that release's own `init` (not published).
+2.4.0 this was checked on 2026-11-29 from public sources alone: fresh clones of omarchy-tab-s2
+(at `ffc6a7f`) and of this fork (at `a0358d5`) from GitHub, Linux `v6.12.114` from kernel.org,
+the 96 patches of the 1.0.5 series then `0001` to `0019` (115 commits), the initramfs of
+`build-initramfs.sh` as it is, and `T715_KERNEL_RELEASE` naming `6.12.114-00115-g4c339c7f28b8`:
+the `Image`, `gts28ltexx-daily.dtb`, `gts28ltexx-base.dtb` and the 112 modules were those of the
+release's build. For 2.3.0 it was checked on 2026-11-28 against `usr/lib/t715-golden/kernel.slot`
+of `omarchy-arm64.img`, but only with that release's own `init` (not published).
 
 The loader checks what it is given: the arm64 magic of the `Image`, a text offset of 0, the
 `image_size` of its header (the kernel's footprint in memory, `.bss` included), and the magic and
