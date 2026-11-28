@@ -137,7 +137,10 @@ What the sleep leaves open:
   omarchy-tab-s2 2.0.0 (`boot/initramfs/init`, `t715.golden`; ../docs/GO-ARM64.md, section 1).
 - A fuse check before the cpufreq tables are used (they are this chip's: ASV group 1). The
   installer reads the ASV fuse word, logs it and says on screen when it is not the reference
-  chip's; the tables do not follow it yet. **open**.
+  chip's. **done** in the kernel (patch `0019`, 2026-11-28, in no release yet): on any chip other
+  than the reference one, the kernel removes the CPU and GPU tables and the clusters stay at the
+  bootloader's 1.2 GHz on that chip's own voltages ([ASV-STUDY.md](ASV-STUDY.md)). Other chips
+  still get no frequency scaling: their own tables (Samsung's v0 to v3) are not in the kernel.
 
 ## State on 2026-11-26
 
