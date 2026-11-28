@@ -18,7 +18,8 @@
 #   3. modules: modules_install, packed as modules.tar.xz.
 #   4. device tree: gts28ltexx-base.dtb (the board dts as the release builds it),
 #      gts28ltexx-bootargs.dtb (the same with bootargs-overlay.dts applied, which sets
-#      /chosen/bootargs and nothing else; the script fails on any other difference).
+#      /chosen/bootargs and nothing else; the script fails on any other difference), and
+#      gts28ltexx-daily.dtb (the same with bootargs-daily.dts: the device tree a release ships).
 #   5. results in kernel-out/: Image, Image.sha256, SHA256SUMS, .config, config-report.md,
 #      modules.tar.xz, the two DTBs, System.map, kernel.release, build.log, build-summary.txt.
 #
@@ -37,12 +38,33 @@
 #
 # Environment (all optional):
 #   JOBS=N                    parallel jobs
+#   T715_KERNEL_RELEASE=path  a file holding the release string of a kernel to rebuild byte for
+#                             byte (kernel/config/kernel.release): the kernel then shows that
+#                             string, not the one this clone gives.  See "A rebuild from the
+#                             published patches" below.
+#   T715_ARM64_VOLUME=name    the Docker volume to build in (default t715-kbuild-arm64-port)
 #   RELEASE_CONFIG=path       where to copy the release configuration from when
 #                             kernel-out/config-release-arm32 does not exist yet
 #   KBUILD_BUILD_TIMESTAMP, KBUILD_BUILD_VERSION, KBUILD_BUILD_USER, KBUILD_BUILD_HOST
 #                             the identity the kernel shows in `uname -a`.  A fixed date (the
 #                             release's practice): two builds of one commit and one configuration
 #                             give the same Image.  Raise KBUILD_BUILD_VERSION to tell builds apart.
+#
+# A rebuild from the published patches.  The patches of omarchy-tab-s2 are exported with no
+# commit of their own, and those of this fork carry the hash of a commit of a tree that is not
+# published.  `git am` gives every patch a new hash, from the committer and the time: a kernel
+# built from the published patches names another commit than the release's.  What is published
+# is the release string itself (kernel/config/kernel.release, and the release's MANIFEST.txt):
+# give it in T715_KERNEL_RELEASE and the kernel shows it.  The script refuses a string whose
+# number of commits over the kernel version is not the clone's: the patches applied must be the
+# ones it was made from.
+#
+# A clone made on a case-insensitive volume (the usual one on macOS) holds 13 paths of the Linux
+# tree under one name of two that differ by letter case only, and git counts the tree as
+# modified: a kernel built there ends in -dirty, where the release's kernel does not (that clone
+# has these paths flagged skip-worktree).  The script counts as modified only what is modified
+# besides these 13 paths, which it already takes from the commit for the view (casefix/.paths).
+# Nothing is written to the clone.
 set -euo pipefail
 
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)"
@@ -51,6 +73,8 @@ CLONE="${T715_ARM64_CLONE:-$HERE/linux}"
 OUT="${T715_ARM64_OUT:-$HERE/kernel-out}"
 IMAGE="${T715_KBUILD_IMAGE:-t715-kbuild}"
 VOLUME="${T715_ARM64_VOLUME:-t715-kbuild-arm64-port}"
+KERNEL_RELEASE="${T715_KERNEL_RELEASE:-}"     # on the host: the file named in the environment
+RELEASE_IN_WORK=/work/kernel.release.published   # in the container: that file, copied into kernel-out/
 BRANCH=t715-arm64
 BOARD_DTS="${T715_BOARD_DTS:-arch/arm64/boot/dts/exynos/exynos5433-gts28ltexx.dts}"   # the arm64 board (smp/ patch 0003): the 32-bit board plus the eight-core method and stage 1
 RELEASE_CONFIG_DEFAULT="${T715_RELEASE_CONFIG:-}"
@@ -85,8 +109,15 @@ inner() {
     export GIT_CONFIG_COUNT=3 GIT_CONFIG_KEY_0=safe.directory GIT_CONFIG_VALUE_0=/src \
            GIT_CONFIG_KEY_1=core.checkStat GIT_CONFIG_VALUE_1=minimal \
            GIT_CONFIG_KEY_2=core.trustctime GIT_CONFIG_VALUE_2=false
-    local tree_state branch_name commit
-    if [ -z "$(git --no-optional-locks status --porcelain --untracked-files=no)" ]; then tree_state=clean; else tree_state=MODIFIED; fi
+    local tree_state branch_name commit modified others
+    modified="$(git --no-optional-locks status --porcelain --untracked-files=no | cut -c4-)"
+    if [ -z "$modified" ]; then
+        tree_state=clean
+    else
+        # a path the case-insensitive volume cannot keep is not a change (see the header)
+        others="$(grep -v -x -F -f /work/casefix/.paths <<< "$modified" || true)"
+        if [ -z "$others" ]; then tree_state=clean; else tree_state=MODIFIED; fi
+    fi
     branch_name=$(git rev-parse --abbrev-ref HEAD)
     commit=$(git rev-parse HEAD)
 
@@ -102,6 +133,19 @@ inner() {
         *) echo "build-arm64.sh: cannot form the kernel release string from $kv (got '$suffix')" >&2; exit 1 ;;
     esac
     LOCALVERSION="${suffix#"$kv"}"
+    if [ -f "$RELEASE_IN_WORK" ]; then
+        # the release string of a published kernel (see the header): its count of commits must
+        # be this clone's, and it names a clean tree (a release is not built from a modified one)
+        local wanted count
+        wanted="$(tr -d '\n' < "$RELEASE_IN_WORK")"
+        count="${LOCALVERSION#-}"; count="${count%%-g*}"
+        case "$wanted" in
+            "$kv"-"$count"-g[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]) ;;
+            *) echo "build-arm64.sh: $RELEASE_IN_WORK does not hold a release string of $kv with $count commits (it says '$wanted'): the clone does not hold the patches that kernel was built from" >&2; exit 1 ;;
+        esac
+        [ "$tree_state" = clean ] || { echo "build-arm64.sh: the tree is modified: it cannot give the release's kernel '$wanted'" >&2; exit 1; }
+        LOCALVERSION="${wanted#"$kv"}"
+    fi
     [ "$tree_state" = clean ] || LOCALVERSION="${LOCALVERSION}-dirty"
     export LOCALVERSION
     echo ">>> [arm64] source: $commit on $branch_name; tree: $tree_state; kernel release ${kv}${LOCALVERSION}"
@@ -533,30 +577,41 @@ PY
     FDTOVERLAY=/build/scripts/dtc/fdtoverlay
     cpp -nostdinc -I"$VIEW/scripts/dtc/include-prefixes" -undef -D__DTS__ -x assembler-with-cpp \
         "$VIEW/$BOARD_DTS" | "$DTC" -O dtb -o /work/gts28ltexx-base.dtb -b 0 2> /work/dtc-warnings.txt
+    # each overlay sets /chosen/bootargs and nothing else, on the same base: bootargs-overlay.dts
+    # (the bring-up arguments) and bootargs-daily.dts (the system's: gts28ltexx-daily.dtb is the
+    # device tree of a release, arm64/release/make-release.sh)
+    local overlay dtb
+    for overlay in bootargs-overlay bootargs-daily; do
+    case "$overlay" in
+        bootargs-overlay) dtb=gts28ltexx-bootargs.dtb ;;
+        bootargs-daily) dtb=gts28ltexx-daily.dtb ;;
+    esac
     cpp -nostdinc -I"$VIEW/scripts/dtc/include-prefixes" -undef -D__DTS__ -x assembler-with-cpp \
-        /work/bootargs-overlay.dts | "$DTC" -O dtb -o /build/bootargs.dtbo -b 0 2>> /work/dtc-warnings.txt
-    "$FDTOVERLAY" -i /work/gts28ltexx-base.dtb -o /work/gts28ltexx-bootargs.dtb /build/bootargs.dtbo
-    python3 - "$DTC" /work <<'PY'
+        "/work/$overlay.dts" | "$DTC" -O dtb -o "/build/$overlay.dtbo" -b 0 2>> /work/dtc-warnings.txt
+    "$FDTOVERLAY" -i /work/gts28ltexx-base.dtb -o "/work/$dtb" "/build/$overlay.dtbo"
+    python3 - "$DTC" /work "$overlay.dts" "$dtb" <<'PY'
 import difflib, re, subprocess, sys
 
-DTC, WORK = sys.argv[1], sys.argv[2]
+DTC, WORK, OVERLAY, OUT = sys.argv[1], sys.argv[2], sys.argv[3], sys.argv[4]
+
 def dts(path):
     r = subprocess.run([DTC, "-I", "dtb", "-O", "dts", path], capture_output=True, text=True)
     if r.returncode != 0:
         sys.exit("dtc cannot read " + path + ": " + r.stderr)
     return r.stdout.splitlines()
 
-base, final = dts(WORK + "/gts28ltexx-base.dtb"), dts(WORK + "/gts28ltexx-bootargs.dtb")
+base, final = dts(WORK + "/gts28ltexx-base.dtb"), dts(WORK + "/" + OUT)
 changed = [l for l in difflib.unified_diff(base, final, lineterm="", n=0) if l[:1] in "+-" and l[:3] not in ("+++", "---")]
 removed = [l[1:].strip() for l in changed if l[0] == "-"]
 added = [l[1:].strip() for l in changed if l[0] == "+"]
-want = re.search(r'bootargs\s*=\s*"([^"]*)"', open(WORK + "/bootargs-overlay.dts").read()).group(1)
+want = re.search(r'bootargs\s*=\s*"([^"]*)"', open(WORK + "/" + OVERLAY).read()).group(1)
 ok = len(removed) == 1 and len(added) == 1 and removed[0].startswith("bootargs = ") and added[0] == 'bootargs = "%s";' % want
 if not ok:
     sys.exit("the overlay changed more than /chosen/bootargs:\n  removed: %s\n  added: %s" % (removed, added))
-print("overlay: %d -> %d characters of bootargs, the only difference between the two device trees" % (
-    len(removed[0]) - len('bootargs = "";'), len(want)))
+print("%s: %d -> %d characters of bootargs, the only difference between the two device trees" % (
+    OUT, len(removed[0]) - len('bootargs = "";'), len(want)))
 PY
+    done
 
     # ---------------------------------------------------------------- results
     echo ">>> [arm64] results"
@@ -569,8 +624,8 @@ PY
     printf '%s\n' "$release" > /work/kernel.release
     cp /build/arch/arm64/boot/Image /build/System.map /build/modules.tar.xz /build/.config /work/
     rm -f /work/SHA256SUMS /work/Image.sha256
-    (cd /work && sha256sum Image gts28ltexx-base.dtb gts28ltexx-bootargs.dtb modules.tar.xz System.map .config \
-        bootargs-overlay.dts config-release-arm32 config-arm64.changes config-arm64.gone config-arm64.new > SHA256SUMS.new \
+    (cd /work && sha256sum Image gts28ltexx-base.dtb gts28ltexx-bootargs.dtb gts28ltexx-daily.dtb modules.tar.xz System.map .config \
+        bootargs-overlay.dts bootargs-daily.dts config-release-arm32 config-arm64.changes config-arm64.gone config-arm64.new > SHA256SUMS.new \
         && mv SHA256SUMS.new SHA256SUMS && sha256sum Image > Image.sha256)
     local image_bytes image_footprint dtb_bytes room
     image_bytes=$(stat -c %s /work/Image)
@@ -583,7 +638,7 @@ PY
         echo "configuration:   $(sha256sum /work/.config | cut -d' ' -f1)  .config ($(grep -c '=y$' /work/.config) built in, $(grep -c '=m$' /work/.config) modules)"
         echo "Image:           $image_bytes bytes ($((image_bytes / 1024 / 1024)) MiB $((image_bytes / 1024 % 1024)) KiB), sha256 $(cut -d' ' -f1 /work/Image.sha256)"
         echo "                 footprint in memory (image_size, .bss included): $image_footprint bytes; magic at 0x38: $(dd if=/work/Image bs=1 skip=56 count=4 2>/dev/null) (ARM\\x64 expected); first instruction: $(od -A n -t x4 -N 4 /work/Image | tr -d ' ')"
-        echo "device trees:    gts28ltexx-base.dtb $(stat -c %s /work/gts28ltexx-base.dtb) bytes, gts28ltexx-bootargs.dtb $(stat -c %s /work/gts28ltexx-bootargs.dtb) bytes"
+        echo "device trees:    gts28ltexx-base.dtb $(stat -c %s /work/gts28ltexx-base.dtb) bytes, gts28ltexx-bootargs.dtb $(stat -c %s /work/gts28ltexx-bootargs.dtb) bytes, gts28ltexx-daily.dtb $(stat -c %s /work/gts28ltexx-daily.dtb) bytes"
         echo "modules:         $(find /build/modroot -name '*.ko' | wc -l) modules in lib/modules/$release/, modules.tar.xz $(stat -c %s /work/modules.tar.xz) bytes"
         echo "build:           $(grep -c 'warning:' /work/build.log || true) warning lines, $(grep -c -E 'error:|Error [0-9]' /work/build.log || true) error lines in build.log"
         echo "dtc:             $(grep -c 'Warning' /work/dtc-warnings.txt || true) warnings for the board dts and the overlay"
@@ -617,8 +672,8 @@ command -v python3 >/dev/null || { echo "build-arm64.sh: python3 is needed on th
 docker image inspect "$IMAGE" >/dev/null 2>&1 || { echo "build-arm64.sh: Docker image $IMAGE not found" >&2; exit 1; }
 mkdir -p "$OUT"
 case "$VOLUME" in
-    t715-kbuild-arm64-port) ;;
-    *) echo "build-arm64.sh: refusing to use the volume $VOLUME: this workstream owns t715-kbuild-arm64-port only" >&2; exit 1 ;;
+    t715-kbuild-arm64-port|t715-kbuild-arm64-repro|t715-repro-*) ;;
+    *) echo "build-arm64.sh: refusing to use the volume $VOLUME: this workstream owns t715-kbuild-arm64-port and t715-kbuild-arm64-repro only" >&2; exit 1 ;;
 esac
 case "$CLONE/" in
     "$HERE"/*) ;;
@@ -642,9 +697,21 @@ if [ ! -f "$OUT/config-release-arm32" ]; then
     cp "$rc" "$OUT/config-release-arm32"
     echo ">>> release configuration pinned from $rc"
 fi
-for f in config-arm64.changes config-arm64.gone config-arm64.new bootargs-overlay.dts; do
+for f in config-arm64.changes config-arm64.gone config-arm64.new bootargs-overlay.dts bootargs-daily.dts; do
     [ -f "$OUT/$f" ] || { echo "build-arm64.sh: $OUT/$f is missing" >&2; exit 1; }
 done
+
+# the release string of a published kernel to rebuild (T715_KERNEL_RELEASE): copied beside the
+# other inputs for the container, where nothing else of the host is seen
+if [ -n "$KERNEL_RELEASE" ]; then
+    [ -f "$KERNEL_RELEASE" ] || { echo "build-arm64.sh: $KERNEL_RELEASE (T715_KERNEL_RELEASE) is not a file" >&2; exit 1; }
+    if ! cmp -s "$KERNEL_RELEASE" "$OUT/kernel.release.published"; then
+        cp "$KERNEL_RELEASE" "$OUT/kernel.release.published"
+        echo ">>> the kernel will show the release string of $(basename "$KERNEL_RELEASE"): $(tr -d '\n' < "$KERNEL_RELEASE")"
+    fi
+else
+    rm -f "$OUT/kernel.release.published"
+fi
 
 # the paths the case-insensitive volume cannot keep: each taken from the commit, with the
 # checksum the view must show for it
@@ -714,7 +781,11 @@ if [ "$CONFIG_ONLY" = 0 ]; then
     release=$(cat "$OUT/kernel.release")
     case "$release" in
         *-g"$head12") ;;
-        *) echo "build-arm64.sh: WARNING: the kernel release '$release' does not end in -g$head12: the kernel does not name its commit" >&2 ;;
+        *) if [ -f "$OUT/kernel.release.published" ]; then
+               echo ">>> kernel release '$release': the one given in T715_KERNEL_RELEASE, not this clone's commit $head12"
+           else
+               echo "build-arm64.sh: WARNING: the kernel release '$release' does not end in -g$head12: the kernel does not name its commit" >&2
+           fi ;;
     esac
     echo ">>> volume $VOLUME: $(docker run --rm --platform linux/arm64 -v "$VOLUME:/build" "$IMAGE" du -sh /build | cut -f1)"
 fi

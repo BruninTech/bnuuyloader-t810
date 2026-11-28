@@ -108,9 +108,45 @@ purpose (`CONFIG_X=n` included): `CONFIG_USB_DWC3_GADGET`.
 ## Building
 
 In the fork: `../build-arm64.sh` builds the kernel in a container from a clone of that tree, with
-`config/` and the boot argument overlays, and writes the `Image`, the modules and the device trees.
-The test kernel of the first boots, with a static init that reads the tablet's state and restarts
-it, is in `test-kernel/` (in the fork).
+`config/` and the boot argument overlays, and writes the `Image`, the modules and the device trees
+(`gts28ltexx-daily.dtb` among them: the device tree of a release). The test kernel of the first
+boots, with a static init that reads the tablet's state and restarts it, is in `test-kernel/` (in
+the fork).
+
+### Rebuilding the kernel of a release
+
+The release string of the latest published kernel is in `config/kernel.release`: `6.12.114-`, the
+number of patches over Linux 6.12.114, then the hash of the last patch in the tree it was committed
+in.
+That tree is not published, and `git am` gives every patch a new hash, so a clone of the published
+patches gives another release string; made on a case-insensitive volume (the usual one on macOS),
+it also ends in `-dirty`. When `T715_KERNEL_RELEASE` names that file, the script gives the kernel
+the published string and counts as modified only what is modified besides the 13 paths such a
+volume cannot keep:
+
+```bash
+T715_KERNEL_RELEASE="$PWD/kernel/config/kernel.release" T715_ARM64_VOLUME=t715-kbuild-arm64-repro \
+    bash build-arm64.sh --clean
+```
+
+It refuses a string whose number of patches is not the clone's, and a modified tree.
+
+Three inputs are not made by the script:
+
+- `kernel-out/initramfs-root`: `out/initramfs/root` of omarchy-tab-s2's
+  `arm64/rootfs/initramfs/build-initramfs.sh`, at the release's tag, copied as it is (`cp -a`).
+  The kernels of 2.1.0 to 2.3.0 are an exception: their `init` had a bring-up shell over USB
+  added (`t715.usbshell=1`, telnet as root with no password) and four lines of comment of a tree
+  that is not published. That `init` is not published, so those three Images cannot be rebuilt
+  byte for byte; the shell is not in any later kernel.
+- the Docker image `t715-kbuild`: `omarchy-tab-s2`'s `kernel/docker/kbuild.Dockerfile`. It is
+  `debian:trixie` with the packages of the day; a build on 2026-11-28 gave the image of 2026-11-27
+  package for package (gcc 14.2.0-19, binutils 2.44-3).
+- the identity: the script's defaults (`#1 t715-arm64@port`, `Sat Nov 21 12:00:00 UTC 2026`).
+
+With these, the `Image`, the device trees and the modules are the release's, byte for byte. For
+2.3.0 this was checked on 2026-11-28 against `usr/lib/t715-golden/kernel.slot` of
+`omarchy-arm64.img`, with that release's own `init` (not published).
 
 The loader checks what it is given: the arm64 magic of the `Image`, a text offset of 0, the
 `image_size` of its header (the kernel's footprint in memory, `.bss` included), and the magic and

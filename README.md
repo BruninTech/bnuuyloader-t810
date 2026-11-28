@@ -108,10 +108,11 @@ What can go wrong:
   and a stock PARAM image flashed in download mode with Heimdall.
 - **The warranty bit.** As in omarchy-tab-s2, anything that runs here blows the tablet's Knox
   warranty bit for good.
-- **The bring-up arguments open a root shell.** `t715/kernel/config/bootargs-bringup.dts` turns on
-  `t715.usbshell=1`: a root shell over telnet, with no password, on the USB cable. It is for
-  bringing a system up, with a cable to one's own computer. The daily arguments do not have it:
-  never leave it on.
+- **The kernels of omarchy-tab-s2 2.1.0 to 2.3.0 hold a root shell for bring-up.** Their built-in
+  initramfs answers `t715.usbshell=1` (which `t715/kernel/config/bootargs-bringup.dts` had) with a
+  root shell over telnet, with no password, on the USB cable. The daily arguments never had it.
+  It is gone from the kernels after 2.3.0, whose initramfs is omarchy-tab-s2's own, unchanged:
+  do not boot an older kernel with that argument on a cable to a computer that is not yours.
 - **Frequencies and voltages.** The Exynos 5433 has no safe generic table. On this tablet,
   mainline's OPP tables are below what its chip needs: by 25 mV on the A57 and 50 mV on the A53 at
   1200 MHz, by up to 75 mV lower down. Every chip has its own group. A driver that scales a clock
