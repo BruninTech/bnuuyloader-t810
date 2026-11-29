@@ -30,8 +30,8 @@ logo covers the whole panel. The picture is the owner's.*
 | **A loader for every boot** | it lives in the PARAM partition. It starts a 64-bit kernel from a slot of the CACHE partition, checks what it starts, and hands back to the tablet's own bootloader whenever it has nothing to start. |
 | **A boot screen** | the forged logo is the first thing the tablet shows. |
 | **A way back** | a failed attempt costs the next two boots; a lost loader is put back by the rescue, by itself. |
-| **A whole port, told** | the loader, the kernel, the tools, and eleven documents on what was measured, what broke, how it was fixed, and how to do it again. |
-| **A turnkey install** | since omarchy-tab-s2 2.0.0, and in its current release, 2.1.0: an installer flashed once builds the loader on the tablet from its own PARAM ([t715/docs/GO-ARM64.md](t715/docs/GO-ARM64.md), section 1). One tablet tried; another firmware is refused. |
+| **A whole port, told** | the loader, the kernel, the tools, and fifteen documents on what was measured, what broke, how it was fixed, and how to do it again. |
+| **A turnkey install** | since omarchy-tab-s2 2.0.0, and in its current release, 2.4.0: an installer flashed once builds the loader on the tablet from its own PARAM ([t715/docs/GO-ARM64.md](t715/docs/GO-ARM64.md), section 1). One tablet tried; another firmware is refused. |
 
 None of it would exist without bnuuy's work. The idea of entering through the boot logo, the
 principle of the entry, and the monitor call that makes 64 bits possible are bnuuyloader's:
@@ -45,7 +45,7 @@ what was added, and [CREDITS.md](CREDITS.md) who made what.
 | **The loader** | runs inside the bootloader at every boot, reads a kernel through the bootloader's own storage reader, checks its hashes, and starts it in 64 bits, with the eight cores | `t715/loader/`; [t715/README.md](t715/README.md) |
 | **The boot screen** | a picture on the whole panel, drawn by the bootloader itself, and the tool that makes a logo from any picture | `t715/loader/art/`; [t715/docs/SPLASH.md](t715/docs/SPLASH.md) |
 | **The rescue** | a small system for BOOT and RECOVERY that puts the loader known to work back when PARAM holds none | `t715/rescue/`; [t715/docs/RESCUE.md](t715/docs/RESCUE.md) |
-| **The kernel, in 64 bits** | ten patches on Linux 6.12.114: time without the stopped counter, the eight cores without PSCI, the board, hot-unplug and suspend to RAM; the daily kernel's configuration and its build | `t715/kernel/`; `t715/build-arm64.sh` |
+| **The kernel, in 64 bits** | nineteen patches on Linux 6.12.114: time without the stopped counter, the eight cores without PSCI, the board, hot-unplug and suspend to RAM, each core's deep idle state and the energy model for energy-aware scheduling, USB host through an OTG adapter, the video decoder's clock, the light sensor's driver, the headphone jack's detection, and a guard on the chip's voltage fuses; the daily kernel's configuration and its build | `t715/kernel/`; `t715/build-arm64.sh` |
 | **The Omarchy image** | not here: it is the system brick, in [omarchy-tab-s2](https://github.com/elkir0/omarchy-tab-s2), under [arm64/](https://github.com/elkir0/omarchy-tab-s2/tree/main/arm64): its build, its packages, the health check of a running tablet, and [everything about the image](https://github.com/elkir0/omarchy-tab-s2/blob/main/arm64/docs/ROOTFS.md). This fork carried a first copy of its recipes in release 0.9.0 | [omarchy-tab-s2's arm64/](https://github.com/elkir0/omarchy-tab-s2/tree/main/arm64) |
 | **The tools** | the installer (the kernel's slots, the root, the loader), the test cycle job, the readers of the bootloader's log | `t715/tools/`; `t715/loader/scripts/` |
 | **The documentation** | the findings, with addresses and register values; the loader cycle by cycle; the eight cores; the kernel configuration; the roadmap | `t715/docs/` |
@@ -53,7 +53,7 @@ what was added, and [CREDITS.md](CREDITS.md) who made what.
 
 ## What works today
 
-State on 2026-11-26. Tested on one tablet: bootloader `T715XXU2CRH1`, hardware revision 9.
+State on 2026-11-29. Tested on one tablet: bootloader `T715XXU2CRH1`, hardware revision 9.
 
 | What | State |
 |---|---|
@@ -64,9 +64,16 @@ State on 2026-11-26. Tested on one tablet: bootloader `T715XXU2CRH1`, hardware r
 | Linux 6.12.114 arm64, read from a slot of the CACHE partition, hashed, started at EL1 | works, with its eight cores |
 | Omarchy 4.5 on arm64 as the tablet's daily system | user space in about 13 s; a soak of three hours with eight busy cores |
 | Suspend to RAM and hot-unplug on arm64, without PSCI | since 2026-11-26, the kernel of omarchy-tab-s2 2.1.0: five real sleeps out of five, with the modem and the Wi-Fi chip powered down first ([t715/kernel/README.md](t715/kernel/README.md)) |
+| Deep CPU idle and energy-aware scheduling, without PSCI | since 2026-11-27, the kernel of omarchy-tab-s2 2.2.0: each core powers down when idle (C2), the scheduler places work by its energy cost, and the A57s go offline while the screen is dark; about 110 mW less ([t715/docs/CPUIDLE.md](t715/docs/CPUIDLE.md), [t715/docs/ENERGY-MODEL.md](t715/docs/ENERGY-MODEL.md)) |
+| USB host through an OTG adapter | since 2026-11-28, the kernel of omarchy-tab-s2 2.3.0: a USB flash disk behind a micro-USB OTG adapter is powered, enumerates and mounts; the adapter out, the port is a device again, and the computer's cable back, charging and the network link ([t715/docs/USB-OTG.md](t715/docs/USB-OTG.md)) |
+| The video decoder, fed from its clock | omarchy-tab-s2 2.4.0's kernel: s5p-mfc registers a decoder and an encoder; a 1080p30 H.264 clip decoded at 150 fps for 0.54 s of CPU, against 135 fps for 8.00 s in software ([t715/kernel/README.md](t715/kernel/README.md)) |
+| The light sensor's driver | omarchy-tab-s2 2.4.0's kernel: the CM36652's driver probes, and the image's automatic brightness follows it; the lux scale is an approximation ([t715/kernel/README.md](t715/kernel/README.md)) |
+| The headphone jack's detection | omarchy-tab-s2 2.4.0's kernel: plugged in, the sound moves from the speaker to the headphones, and back when pulled out; a headset's microphone was not tried ([t715/kernel/README.md](t715/kernel/README.md)) |
+| The chip check: a guard on the chip's ASV fuses | omarchy-tab-s2 2.4.0's kernel, since 2026-11-28: the fuses are read at boot, and on any chip other than the reference one the CPU and GPU frequency tables are removed ([t715/docs/ASV-STUDY.md](t715/docs/ASV-STUDY.md)) |
+| A release's kernel, rebuilt byte for byte | from fresh clones of omarchy-tab-s2 and this fork on GitHub, and Linux 6.12.114 from kernel.org, 2.4.0's `Image`, both device trees and its 112 modules, byte for byte (2026-11-29) ([t715/kernel/README.md](t715/kernel/README.md#rebuilding-the-kernel-of-a-release)) |
 | The way back after a failed attempt | seen on the tablet: the loader hands the next two boots to the rescue in BOOT, then arm64 is tried again |
 | The rescue ([t715/docs/RESCUE.md](t715/docs/RESCUE.md)) | in BOOT and RECOVERY; seen once putting a lost loader back by itself: arm64 again 35 s after the restart |
-| A turnkey install (download, flash, it installs) | omarchy-tab-s2 2.1.0's installer (since 2.0.0): [t715/docs/GO-ARM64.md](t715/docs/GO-ARM64.md), section 1 |
+| A turnkey install (download, flash, it installs) | omarchy-tab-s2 2.4.0's installer (since 2.0.0): [t715/docs/GO-ARM64.md](t715/docs/GO-ARM64.md), section 1 |
 | Another unit, another firmware | not tried |
 
 What was found about this tablet's S-Boot and about arm64 Linux on it is written up in
@@ -77,7 +84,7 @@ order, with a way back at every step: [`t715/docs/GO-ARM64.md`](t715/docs/GO-ARM
 ## Two ways to use it
 
 - **The short route: download, flash, it installs.** [omarchy-tab-s2](https://github.com/elkir0/omarchy-tab-s2)'s
-  release 2.1.0 brings the arm64 image and an installer flashed once with Odin or Heimdall. The
+  release 2.4.0 brings the arm64 image and an installer flashed once with Odin or Heimdall. The
   loader cannot be shipped as a file: it lives in PARAM, which is Samsung's firmware holding each
   tablet's own data, so the installer builds it on the tablet from the tablet's own PARAM, and
   checks it against the sha256 of this loader before writing it:
@@ -119,6 +126,12 @@ What can go wrong:
   without its supply, or a table that is not the chip's own, computes wrong: wrong hashes, crashes,
   then a hang, with no message. The loader changes no clock and no voltage. The kernel patches
   scale nothing beyond what the 32-bit port validated, on the chip's own tables.
+- **The chip check.** The board's CPU and GPU voltages are those of one chip (ASV table version 8,
+  group 1). Since the kernel of omarchy-tab-s2 2.4.0 (patch `0019`) the kernel reads the chip's
+  ASV fuses at boot. On any other chip, or with `exynos5433_asv.safe=1`, it removes the CPU and
+  GPU frequency tables: both clusters then stay at the bootloader's 1.2 GHz, on that chip's own
+  voltages, and the GPU at 160 MHz. Slower, never under-volted. The study:
+  [t715/docs/ASV-STUDY.md](t715/docs/ASV-STUDY.md).
 - **The partitions never to write**, in the words of omarchy-tab-s2: RADIO, CDMA-RADIO, EFS,
   m9kefs1-3, BOOTLOADER, PARAM and BOTA. This port writes PARAM, where the loader's image lives,
   and CACHE, where the kernel's two slots live. The rule about PARAM is the owner's own exception,
@@ -128,8 +141,10 @@ What can go wrong:
 
 bnuuyloader is a proof of concept for the Galaxy Note 4. This fork keeps its idea and its monitor
 call; the loader was written again for the Galaxy Tab S2's bootloader, then grown into a port for
-every day. On top of upstream's 24 files, the fork holds 529: about 67,000 lines, of which about
-5,200 of documentation.
+every day. On top of upstream's 24 files, the fork holds 124 of its own: 148 files in all, about
+44,000 lines, of which about 6,600 of documentation. (Counted on the fork's `main` with
+`git ls-tree -r` and `wc -l`, the pictures left out; documentation is the Markdown, with the
+generated configuration report of `t715/kernel/config/` left out.)
 
 | | Upstream, the Note 4 | This fork, the Tab S2 |
 |---|---|---|
@@ -142,7 +157,7 @@ every day. On top of upstream's 24 files, the fork holds 529: about 67,000 lines
 | After a failed boot | a halt | the tablet's own kernel at the next boots |
 | The other cores | "legacy SMC calls": they start in ARM32 and must be switched | an enable-method of the kernel's own: each core switches itself (the same monitor call) |
 | Screen | 1440 x 2560 | 1536 x 2048; same framebuffer base, same display registers |
-| Beyond the loader | | a boot screen, a rescue, ten kernel patches with the daily kernel's configuration, the recipes of an Omarchy image, the tools, twelve documents |
+| Beyond the loader | | a boot screen, a rescue, nineteen kernel patches with the daily kernel's configuration, the tools, fifteen documents |
 
 ## Releases
 
@@ -160,8 +175,8 @@ arm64 image comes with the system brick, [omarchy-tab-s2](https://github.com/elk
 | `t715/README.md` | the Tab S2 loader: how it works, how to work with it | this fork |
 | `t715/loader/` | the loader's sources: `scripts/`, `stage2/`, `el1/`, `art/` (the owner's boot screen and its preview), and the ring reader `tools/seclog_dump/` | this fork |
 | `t715/rescue/` | the rescue: in omarchy-tab-s2's `main` since 2026-11-25; here as a patch for a clone at 1.0.5, with its instructions | this fork |
-| `t715/kernel/` | `patches/`: the ten kernel patches; `README.md`; `test-kernel/`: the first test kernel; `smp/`: the eight-core method as a patch series; `config/`: the daily kernel's configuration and build notes | this fork |
-| `t715/docs/` | `GO-ARM64.md`, `SPLASH.md`, `RESCUE.md`, `FINDINGS.md`, `PRODUCTION-LOADER.md`, `SMP-DESIGN.md`, `SMP-EXPERIMENT.md`, `SMP-MONITOR.md`, `CPUFREQ-THERMAL.md`, `KERNEL-CONFIG.md`, `ROADMAP.md` | this fork |
+| `t715/kernel/` | `patches/`: the nineteen kernel patches; `README.md`; `test-kernel/`: the first test kernel; `smp/`: the eight-core method as a patch series; `config/`: the daily kernel's configuration and build notes | this fork |
+| `t715/docs/` | `GO-ARM64.md`, `SPLASH.md`, `RESCUE.md`, `FINDINGS.md`, `PRODUCTION-LOADER.md`, `SMP-DESIGN.md`, `SMP-EXPERIMENT.md`, `SMP-MONITOR.md`, `CPUFREQ-THERMAL.md`, `KERNEL-CONFIG.md`, `ROADMAP.md`, `CPUIDLE.md`, `ENERGY-MODEL.md`, `USB-OTG.md`, `ASV-STUDY.md` | this fork |
 | `t715/tools/`, `t715/build-arm64.sh` | the installer, the kernel build | this fork |
 | the aarch64 Omarchy root image, the health check, their tests | in [omarchy-tab-s2's arm64/](https://github.com/elkir0/omarchy-tab-s2/tree/main/arm64) since 2026-11-25 (in `t715/rootfs/` here until then, release 0.9.0) | omarchy-tab-s2 |
 | `CHANGELOG.md` | what each release of the fork holds | this fork |
@@ -230,8 +245,8 @@ I am not interested in being a shill for AI, if you are looking to promote this 
 - **[Omarchy](https://omarchy.org)** and **[omarchy-mobile](https://github.com/derekross/omarchy-mobile)**,
   by Derek Ross: the desktop the image is built from.
 - **[elkir0](https://github.com/elkir0)**: the port to the Galaxy Tab S2, and
-  [omarchy-tab-s2](https://github.com/elkir0/omarchy-tab-s2), the tablet's 32-bit Linux port that
-  it builds on.
+  [omarchy-tab-s2](https://github.com/elkir0/omarchy-tab-s2), the tablet's Linux port whose 64-bit
+  system this loader starts. Its 32-bit releases, 1.0.0 to 1.0.5, came first.
 
 The port to the Tab S2 was made with AI coding agents, as bnuuy discloses for upstream. What is
 taken from upstream, what is new, and the licence of every part: [CREDITS.md](CREDITS.md).
