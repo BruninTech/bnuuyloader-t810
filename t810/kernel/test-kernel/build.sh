@@ -13,6 +13,6 @@ while IFS= read -r f; do
     MOUNTS+=(-v "$HERE/overlay/$f:/src/$f:ro")
 done < <(cd "$HERE/overlay" && find . -type f ! -name '.DS_Store' | sed 's|^./||' | sort)
 [ "${#MOUNTS[@]}" -gt 0 ] || { echo "overlay/ is empty"; exit 1; }
-docker run --rm --platform linux/arm64 \
+docker run --rm --security-opt label=disable --platform linux/arm64 \
     -v "$SRC:/src:ro" "${MOUNTS[@]}" -v "$VOLUME:/build" -v "$HERE:/work" -w /src \
     t715-kbuild bash /work/build-inner.sh

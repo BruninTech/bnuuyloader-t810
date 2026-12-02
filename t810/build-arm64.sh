@@ -779,7 +779,7 @@ docker volume create "$VOLUME" >/dev/null
 INNER_ARGS=(inner -j "$JOBS")
 [ "$CLEAN" = 1 ] && INNER_ARGS+=(--clean)
 [ "$CONFIG_ONLY" = 1 ] && INNER_ARGS+=(--config-only)
-docker run --rm "${DOCKER_PLAT[@]}" \
+docker run --rm --security-opt label=disable ${DOCKER_PLAT[@]+"${DOCKER_PLAT[@]}"} \
     -v "$CLONE:/src:ro" \
     -v "$VOLUME:/build" -v "$OUT:/work" \
     -v "$SELF:/build-inner.sh:ro" \

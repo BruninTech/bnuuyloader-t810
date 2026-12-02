@@ -123,7 +123,7 @@ cmd_rootfs() {
     [ "$free" -gt $((used + 1048576)) ] || die "USERDATA has ${free} KiB free, the image holds about ${used} KiB (+1 GiB margin)"
     say "streaming $(basename "$image") into USERDATA/$name (about $((used / 1024)) MiB)"
     local start; start=$(date +%s)
-    docker run --rm --privileged "${DOCKER_PLAT[@]}" -v "$image:/img:ro" "$IMAGE_TOOL" sh -c \
+    docker run --rm --privileged --security-opt label=disable ${DOCKER_PLAT[@]+"${DOCKER_PLAT[@]}"} -v "$image:/img:ro" "$IMAGE_TOOL" sh -c \
         'L=$(losetup -r -f --show /img) && mkdir -p /m && mount -o ro,noload "$L" /m && tar -C /m --numeric-owner --acls --xattrs --xattrs-include="*" -cpf - . ; s=$?; umount /m; losetup -d "$L"; exit $s' \
         | "$T" "mkdir -p $UD/$name.part && tar -C $UD/$name.part --numeric-owner --acls --xattrs --xattrs-include='*' -xpf - && sync && mv $UD/$name.part $UD/$name && echo TREE-OK" \
         | grep -q TREE-OK || die "the stream did not complete: USERDATA/$name.part left for a look"

@@ -81,5 +81,5 @@ done < <(cd "$TEST_KERNEL/overlay" && find . -type f | sed 's|^./||' | sort)
 # the owner's test init, read-only, for the Image that can be booted
 [ -f "$TEST_KERNEL/init.c" ] && MOUNTS+=(-v "$TEST_KERNEL/init.c:/test-kernel/init.c:ro")
 
-docker run --rm --platform linux/arm64 "${MOUNTS[@]}" -e SMP_JOBS -e SMP_CONFIGURATION -e SMP_O \
+docker run --rm --security-opt label=disable --platform linux/arm64 "${MOUNTS[@]}" -e SMP_JOBS -e SMP_CONFIGURATION -e SMP_O \
     -w "$SRC_IN_CONTAINER" "$IMAGE" bash /smp/build-kernel-inner.sh "$SRC_IN_CONTAINER"
