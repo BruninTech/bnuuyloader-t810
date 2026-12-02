@@ -1,5 +1,8 @@
 # The rescue: a minimal system in BOOT and RECOVERY
 
+> **SM-T810 (`gts210wifi` / `T810XXS2DTK2`) Port Note:** This document is ported from elkir0's upstream `SM-T715` (`t715/`) study on the shared Exynos 5433 SoC. Measurements dated Nov 2026 reflect upstream `SM-T715` hardware runs; physical first-boot validation on `SM-T810` (`gts210wifi`, Wi-Fi-only, no cellular modem) is pending.
+
+
 A loader in PARAM starts the arm64 system at every boot. It is also the only way that tablet has
 left to start anything: if the loader stops firing, nothing of it can run again, and what S-Boot
 boots instead is the BOOT partition. The rescue is what must be in BOOT, and in RECOVERY, before
@@ -28,7 +31,7 @@ third is different: with nothing usable in BOOT the tablet restarts in a loop, n
 the USB link, and the only way in is download mode with a stock image for every partition
 concerned.
 
-Until 2026-11-25 the 32-bit system of [omarchy-tab-s2](https://github.com/elkir0/omarchy-tab-s2)
+Until 2026-11-25 the 32-bit system of [omarchy-tab-s2](https://github.com/BruninTech/omarchy-tab-s2-t810)
 was in BOOT and was that fallback. Its root was removed that day, to give its room to the arm64
 system: BOOT then held a 32-bit kernel with nothing behind it, and no loader could be tried
 safely. Hence the rescue.
@@ -39,7 +42,7 @@ The initramfs of omarchy-tab-s2 (`boot/initramfs/init`: busybox, PID 1) with one
 with the port's 32-bit kernel into a boot image by the port's own tools. Nothing was written from
 scratch. The image must fit its partition: 14 MiB in BOOT, 16 MiB in RECOVERY.
 
-With `t715.paramrescue=1`, `/init` looks at PARAM once the USB debug link is up:
+With `t810.paramrescue=1`, `/init` looks at PARAM once the USB debug link is up:
 
 | The loader's part of PARAM holds | What happens |
 |---|---|
@@ -48,7 +51,7 @@ With `t715.paramrescue=1`, `/init` looks at PARAM once the USB debug link is up:
 | another loader the image was told about (`also.sha256`) | nothing: the boot goes on |
 | anything else | the known loader is written over that part, read back, and the board restarts: the arm64 system comes back by itself |
 
-The image's files, under `/lib/t715-paramrescue/`:
+The image's files, under `/lib/t810-paramrescue/`:
 
 | File | What |
 |---|---|
@@ -64,8 +67,8 @@ PARAM; the write does not read back. A partition flagged read-only is made writa
 arm64 system leaves PARAM read-only by a rule of its own).
 
 The boot then goes on to the root image, and as the 32-bit system is gone, to the failure path
-the port already has: the reason on the panel, the USB debug link and, with `t715.telnet=1`, a
-root shell on it, for `t715.failwait` seconds, then a restart.
+the port already has: the reason on the panel, the USB debug link and, with `t810.telnet=1`, a
+root shell on it, for `t810.failwait` seconds, then a restart.
 
 **The loader's part.** PARAM is 8 MiB. Its first 7,340,032 bytes (0x700000) are the tar archive
 S-Boot reads its logo from: that is the loader, and all the builder writes. What follows is
@@ -80,7 +83,7 @@ S-Boot's own data. So the rescue compares, and writes, only those first bytes (`
   a hash it did not know, took its own good loader for none, wrote it again and restarted after
   about 7 s. It looked like a loader that never works. Hence the extent: a loader is identified by
   the SHA-256 of PARAM's first 7,340,032 bytes, never by the whole partition's.
-  `t715-arm64-install` names and checks PARAM the same way since.
+  `t810-arm64-install` names and checks PARAM the same way since.
 - **The loader's ledger works for real** [hardware]. One boot not marked `KBOOT: up` made the
   loader hand the next two boots to BOOT, where the rescue found the loader known to work and had
   nothing to do; the boot after tried arm64 again.
@@ -103,7 +106,7 @@ stock PARAM and the loader images.
 LOADER=/path/to/kboot7.param                   # the loader the rescue writes back
 LOADER_BYTES=7340032                           # the loader's part of PARAM
 STOCK=$(head -c $LOADER_BYTES /path/to/dumps/PARAM-mmcblk0p8.bin | sha256sum | cut -d' ' -f1)
-KNOBS="t715.usbfn=ecm t715.telnet=1 t715.failwait=120 t715.quiet=1"
+KNOBS="t810.usbfn=ecm t810.telnet=1 t810.failwait=120 t810.quiet=1"
 BUILD_DIR=out/mainline                         # the port's 32-bit kernel, built
 
 # for BOOT
@@ -114,7 +117,7 @@ bash boot/pack-test-recovery.sh --boot --initramfs out/initramfs-rescue-boot/ini
      --out out/rescue/boot $BUILD_DIR
 
 # for RECOVERY: the same, and the watchdog guard off, since S-Boot boots RECOVERY after one
-bash boot/build-initramfs.sh --out out/initramfs-rescue-recovery --knobs "$KNOBS t715.wdtguard=0" \
+bash boot/build-initramfs.sh --out out/initramfs-rescue-recovery --knobs "$KNOBS t810.wdtguard=0" \
      --paramrescue $LOADER --paramrescue-extent $LOADER_BYTES --paramrescue-stock $STOCK \
      --paramrescue-also /path/to/kboot6.param
 bash boot/pack-test-recovery.sh --initramfs out/initramfs-rescue-recovery/initramfs.cpio.gz \
@@ -147,7 +150,7 @@ hands back only as the ledger says.
 loader do the rest:
 
 ```
-systemctl disable t715-kboot-mark.service     # on the arm64 system
+systemctl disable t810-kboot-mark.service     # on the arm64 system
 systemctl reboot
 ```
 
@@ -155,11 +158,11 @@ The loader hands the next two boots to BOOT: the rescue runs twice (its log must
 holds the loader known to work, nothing to do), and the third boot tries arm64 again. Then:
 
 ```
-systemctl enable t715-kboot-mark.service
+systemctl enable t810-kboot-mark.service
 ```
 
 (`systemctl mask` does not work there: the unit's file is in `/etc/systemd/system`.) With
-`t715.failwait=120` the two rescue boots take four to five minutes.
+`t810.failwait=120` the two rescue boots take four to five minutes.
 
 ## 6. Rules
 
@@ -172,7 +175,7 @@ systemctl enable t715-kboot-mark.service
   behind a failure of the arm64 system, would be undone. With each new loader, rebuild both
   images: the last proven one as `--paramrescue`, the others as `--paramrescue-also`.
 - **A loader is its first 7,340,032 bytes.** Every tool that names PARAM goes by them:
-  `t715-arm64-install status`, `t715-arm64-install loader` (which writes only if PARAM holds the
+  `t810-arm64-install status`, `t810-arm64-install loader` (which writes only if PARAM holds the
   stock image or a loader built in `out/`), the rescue.
 - **BOOT and RECOVERY only through `device/write-part.sh`**, as the 32-bit port's rules say.
 
@@ -181,9 +184,9 @@ systemctl enable t715-kboot-mark.service
 | Want | How |
 |---|---|
 | To get in | `telnet 172.16.42.1` over the USB cable while the rescue is up: a root shell, with `wget`, `tftp`, `httpd` and `nc`. From there a loader can be fetched from the computer and written by hand. It was never needed on the owner's tablet |
-| The rescue's own log | the lines on the panel (`say`), and the kernel's log. With `t715.quiet=1` only its first lines are kept; build an image without that knob, and the whole log of the boot lands in `/sys/fs/pstore/console-ramoops-0`, readable at the next arm64 boot. The record before is overwritten each time |
+| The rescue's own log | the lines on the panel (`say`), and the kernel's log. With `t810.quiet=1` only its first lines are kept; build an image without that knob, and the whole log of the boot lands in `/sys/fs/pstore/console-ramoops-0`, readable at the next arm64 boot. The record before is overwritten each time |
 | What the loader decided | S-Boot's log ring: [../README.md](../README.md), sections 5.3 and 8 |
-| What PARAM holds | `t715-arm64-install status` |
+| What PARAM holds | `t810-arm64-install status` |
 
 Those records hold the device's identifiers: print them through `scripts/sbootlog.py --mask`,
 and keep them out of any repository.

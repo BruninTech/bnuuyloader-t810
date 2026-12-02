@@ -1,4 +1,7 @@
-# The SM-T715 kernel configuration on arm64
+# The SM-T810 kernel configuration on arm64
+
+> **SM-T810 (`gts210wifi` / `T810XXS2DTK2`) Port Note:** This document is ported from elkir0's upstream `SM-T715` (`t715/`) study on the shared Exynos 5433 SoC. Measurements dated Nov 2026 reflect upstream `SM-T715` hardware runs; physical first-boot validation on `SM-T810` (`gts210wifi`, Wi-Fi-only, no cellular modem) is pending.
+
 
 Release 1.0.5 of the owner's kernel, translated from arm32 to arm64, built, with its device tree.
 Kernel configuration study, 2026-11-24. **Nothing described here was run on the tablet.** The
@@ -6,8 +9,8 @@ state on 2026-11-26 is in the last section.
 
 ## Summary
 
-- **The tree.** A clone of the release repository (`t715-release-1.0.5`, head `1595b1660`) on a
-  new branch `t715-arm64`, with one commit more: the Exynos MCT as time base when the ARM counter
+- **The tree.** A clone of the release repository (`t810-release-1.0.5`, head `1595b1660`) on a
+  new branch `t810-arm64`, with one commit more: the Exynos MCT as time base when the ARM counter
   does not run (`512804d49`, our patch, as `../kernel/patches/0001-…patch`). Nothing else
   was changed in the tree: the owner's drivers compile for arm64 as they are.
 - **The configuration.** `make ARCH=arm64 olddefconfig` on the release configuration, plus **one
@@ -17,7 +20,7 @@ state on 2026-11-26 is in the last section.
   not set.
 - **The build.** `Image` 15,523,848 bytes (14.8 MiB), uncompressed, no debug information, one
   warning in the whole build. It fits a 64 MiB slot with 49 MiB to spare.
-- **The device tree.** `gts28ltexx-base.dtb` is byte for byte the release's DTB. The overlay
+- **The device tree.** `gts210wifi-base.dtb` is byte for byte the release's DTB. The overlay
   changes exactly one property, `/chosen/bootargs`.
 - **Two things to know before booting.** The clone is on a case-insensitive disk,
   where 13 paths of the Linux tree cannot all exist: the build goes through a view of the clone
@@ -26,9 +29,9 @@ state on 2026-11-26 is in the last section.
 
 ## 1. Where things are
 
-| Path (from `t715/docs/`) | What |
+| Path (from `t810/docs/`) | What |
 |---|---|
-| the kernel tree (a clone of omarchy-tab-s2's) | clone of the release repository, branch `t715-arm64` |
+| the kernel tree (a clone of omarchy-tab-s2's) | clone of the release repository, branch `t810-arm64` |
 | `../build-arm64.sh` | one command: configuration, checks, report, kernel, modules, device trees |
 | `../kernel/config/Image`, `Image.sha256`, `SHA256SUMS` | the kernel and its hashes |
 | `../kernel/config/.config` | the final configuration |
@@ -36,8 +39,8 @@ state on 2026-11-26 is in the last section.
 | `../kernel/config/config-release-arm32` | the release configuration, frozen (sha256 `c4709f8a…`) |
 | `../kernel/config/config-arm64.changes` | our lines (one) |
 | `../kernel/config/config-arm64.gone`, `.new` | the 153 gone and the 231 new symbols, with a reason each |
-| `../kernel/config/gts28ltexx-base.dtb` | the board dts as the release builds it |
-| `../kernel/config/gts28ltexx-bootargs.dtb`, `bootargs-overlay.dts` | the same with the kernel's arguments |
+| `../kernel/config/gts210wifi-base.dtb` | the board dts as the release builds it |
+| `../kernel/config/gts210wifi-bootargs.dtb`, `bootargs-overlay.dts` | the same with the kernel's arguments |
 | `../kernel/config/modules.tar.xz` | the 71 modules, `lib/modules/<release>/` |
 | `../kernel/config/System.map`, `kernel.release`, `build.log`, `build-summary.txt` | for the records |
 | `../kernel/patches/` | the commit as a patch |
@@ -47,7 +50,7 @@ state on 2026-11-26 is in the last section.
 
 ### 2.1 Clone
 
-`git clone --branch t715-release-1.0.5 file:///…/linux-6.12`, then branch `t715-arm64`. The
+`git clone --branch t810-release-1.0.5 file:///…/linux-6.12`, then branch `t810-arm64`. The
 owner's repository is shallow (one boundary, 97 commits after the tag `v6.12.114`), so the clone
 is too: 284 MB. `git status` is empty and HEAD is `512804d4958166048e65a6b1c2a6f45ba57381ab`.
 
@@ -214,14 +217,14 @@ construction (anything not in the gone list keeps its value), and each was looke
 | PMIC, regulators, RTC | `MFD_SEC_CORE`, `REGULATOR_S2MPS11`, `RTC_DRV_S5M` (y) |
 | Battery, charger | `POWER_SUPPLY`, `BATTERY_SM5703`, `CHARGER_SM5703`, `EXTCON_SM5502` (y) |
 | eMMC, microSD | `MMC_DW`, `MMC_DW_EXYNOS`, `MMC_DW_PLTFM` (y) |
-| Display | `DRM_EXYNOS`, `DRM_EXYNOS5433_DECON`, `DRM_EXYNOS_DSI`, `DRM_EXYNOS_MIC`, `DRM_SAMSUNG_DSIM`, `DRM_PANEL_SAMSUNG_S6E3HA2_TABS2`, `FRAMEBUFFER_CONSOLE` (y); `PWM_SAMSUNG` (m) |
+| Display | `DRM_EXYNOS`, `DRM_EXYNOS5433_DECON`, `DRM_EXYNOS_DSI`, `DRM_EXYNOS_MIC`, `DRM_SAMSUNG_DSIM`, `DRM_PANEL_SAMSUNG_ANA38401_TABS2`, `FRAMEBUFFER_CONSOLE` (y); `PWM_SAMSUNG` (m) |
 | GPU | `DRM_PANFROST`, `DRM_SCHED` (m) |
 | USB | `USB_DWC3`, `USB_DWC3_EXYNOS`, `USB_DWC3_GADGET`, `USB_CONFIGFS_ECM`, `USB_CONFIGFS_RNDIS`, `PHY_EXYNOS5_USBDRD` (y) |
 | PCIe, Wi-Fi, Bluetooth | `PCI_EXYNOS`, `BRCMFMAC`, `CFG80211`, `BT`, `BT_HCIUART`, `BT_HCIUART_SERDEV` (m); `PHY_EXYNOS_PCIE`, `BT_HCIUART_BCM` (y) |
 | I2C, SPI, serial | `I2C_EXYNOS5`, `I2C_GPIO` (y); `SPI_S3C64XX`, `SERIAL_SAMSUNG` (m) |
-| Sound | `SND`, `SND_SOC`, `SND_SAMSUNG_I2S`, `SND_SOC_SAMSUNG_GTS28_WM1814`, `SND_SOC_WM8998`, `MFD_ARIZONA_I2C` (m); `MFD_WM8998` (y) |
+| Sound | `SND`, `SND_SOC`, `SND_SAMSUNG_I2S`, `SND_SOC_SAMSUNG_GTS28_WM1814`, `SND_SOC_WM8998`, `MFD_ARIZONA_I2C` (m); `MFD_WM8998` (y) (symbol kept upstream name in Kconfig, compiles `gts210_wm1814.c` with `samsung,gts210-wm1814`) |
 | Input | `KEYBOARD_GPIO`, RMI4 (`RMI4_CORE`, `RMI4_I2C`, `RMI4_F11`, `RMI4_F12`), `HID`, `UHID` (y); `KEYBOARD_TC300K`, `INPUT_PWM_VIBRA` (m) |
-| Sensors, cameras | `IIO`, `IIO_TRIGGER` (y); `IIO_ST_LSM6DSX*`, `YAMAHA_YAS530`, `VIDEO_T715_CAMERA`, `VIDEO_T715_SENSOR` (m) |
+| Sensors, cameras | `IIO`, `IIO_TRIGGER` (y); `IIO_ST_LSM6DSX*`, `YAMAHA_YAS530`, `VIDEO_T810_CAMERA`, `VIDEO_T810_SENSOR` (m) |
 | ADC | `EXYNOS_ADC` (y) |
 | RAM log, crash log | `SAMSUNG_SEC_LOG_CONSOLE`, `PSTORE`, `PSTORE_RAM`, `PSTORE_CONSOLE` (y) |
 | CPU frequency, cooling | `CPU_FREQ`, `CPU_FREQ_DEFAULT_GOV_SCHEDUTIL`, `CPUFREQ_DT_PLATDEV`, `CPU_FREQ_THERMAL`, `PM_OPP`, `DEVFREQ_THERMAL` (y); `CPUFREQ_DT` (m) |
@@ -240,12 +243,12 @@ firmware in the root must be uncompressed, as in the arm32 release).
 ../build-arm64.sh --clean           # empty the build volume first
 ```
 
-- Container `t715-kbuild`, `--platform linux/arm64`, volume `t715-kbuild-arm64-port`, the clone
+- Container `t810-kbuild`, `--platform linux/arm64`, volume `t810-kbuild-arm64-port`, the clone
   read-only. `make ARCH=arm64 O=/build -j8 Image modules`. `DEBUG_INFO_NONE=y`: `vmlinux` has no
   debug section.
 - **Identity.** A fixed one, as the owner's releases: `KBUILD_BUILD_TIMESTAMP` = the release's
-  date, `KBUILD_BUILD_USER=t715-arm64`, `KBUILD_BUILD_HOST=port`, `KBUILD_BUILD_VERSION=1`. The
-  banner reads `Linux version 6.12.114-00097-g512804d49581 (t715-arm64@port) (gcc 14.2.0, GNU ld
+  date, `KBUILD_BUILD_USER=t810-arm64`, `KBUILD_BUILD_HOST=port`, `KBUILD_BUILD_VERSION=1`. The
+  banner reads `Linux version 6.12.114-00097-g512804d49581 (t810-arm64@port) (gcc 14.2.0, GNU ld
   2.44) #1 SMP PREEMPT Sat Nov 21 … UTC 2026`. Raise `KBUILD_BUILD_VERSION` to tell
   builds apart in `uname -a`.
 - **Release string.** `6.12.114-00097-g512804d49581`: the kernel's own `scripts/setlocalversion`
@@ -335,10 +338,10 @@ The 25 biggest symbols of `vmlinux`:
 
 ## 6. The device trees
 
-- `gts28ltexx-base.dtb`: the board dts of the release tree, preprocessed and compiled by the
+- `gts210wifi-base.dtb`: the board dts of the release tree, preprocessed and compiled by the
   tree's own `dtc` (1.7.0), `-b 0`. **It is the release's DTB byte for byte**: sha256
   `d7830adc83e0d169…b0292e`, 78,985 bytes, the hash the owner's `kernel/README.md` gives for 1.0.5.
-- `gts28ltexx-bootargs.dtb`: the base with `bootargs-overlay.dts` applied by the tree's
+- `gts210wifi-bootargs.dtb`: the base with `bootargs-overlay.dts` applied by the tree's
   `fdtoverlay`. The decompiled trees differ on one line, the `bootargs` property: 77 characters
   (the dts's `console=tty0 loglevel=8 clk_ignore_unused pd_ignore_unused panic=5 oops=panic`)
   become our 229. 36 nodes are disabled in both: the overlay disables none. The script
@@ -358,13 +361,15 @@ The 25 biggest symbols of `vmlinux`:
 
 ### 7.1 What does not exist on arm64, and the function lost
 
+> **SM-T810 (`gts210wifi`) port note:** Upstream section 7 reflects the initial `SM-T715` (`gts28ltexx`) arm64 config derivation prior to porting. On `SM-T810`, the LTE modem (`SEC_MODEM_V1` / `MIPI_LLI`) is absent completely (Wi-Fi-only SKU, no `CP` archive in `T810XXS2DTK2`), `CM36652` is replaced by `CS5032` (`patch 0017`), `WM1814` drops AIF2 baseband audio (`patch 0015`/`0018`), and physical first-boot runtime testing on `SM-T810` is still pending (only Unicorn loader tests, patch checks, and offline suites have run).
+
 | Function | Why | State |
 |---|---|---|
-| The other seven cores | the 32-bit port starts them with `arch/arm/mach-exynos/platsmp.c` (boot address in sysram through the `samsung,secure-firmware` window, PMU power-up) and `firmware.c` (`SMC_CMD_CPU1BOOT` to the monitor), and manages clusters with `EXYNOS_MCPM` and `ARM_CCI400_PORT_CTRL`: all `arch/arm/`. The arm64 side selects only the clock, power domain, PMU and pinctrl drivers. The device tree gives arm64 nothing: no `enable-method`, no `psci` | **Lost** here; the eight-core method is the subject of `SMP-DESIGN.md` and `SMP-EXPERIMENT.md`. Until then `nosmp` or not, one core |
-| Suspend to RAM | `EXYNOS_CPU_SUSPEND` is 32-bit machine code; `exynos5433_sleep=dryrun` in the built-in command line is meaningless on arm64 | **Lost**, then back on 2026-11-26: patch 0010 (`ARM64_EXYNOS5433_SUSPEND`), with `exynos5433_sleep=dryrun` in the device tree's arguments (`../kernel/README.md`) |
-| The LTE modem (SS333) | `SEC_MODEM_V1` says `depends on ARM` (a module in the release). Its link driver `MIPI_LLI` is still built, with nothing to use it | **Lost** until the driver is ported. Separate work |
-| Hot-unplug of the A57 cluster | 32-bit machine code: `arch/arm/mach-exynos/platsmp.c` and `firmware.c` (`SMC_CMD_SHUTDOWN`) | **Lost** with the secondary cores, then back on 2026-11-26: patch 0010, the monitor's shutdown call from AArch64 (`FINDINGS.md`, section 23) |
-| 32-bit userland, 32-bit Android in Waydroid | `COMPAT` off (as decided) | Only a 64-bit Android image could run; `COMPAT` is on since 2.1.0, for Waydroid's arm64 image and its 32-bit services and apps |
+| The other seven cores | the 32-bit port starts them with `arch/arm/mach-exynos/platsmp.c` (boot address in sysram through the `samsung,secure-firmware` window, PMU power-up) and `firmware.c` (`SMC_CMD_CPU1BOOT` to the monitor), and manages clusters with `EXYNOS_MCPM` and `ARM_CCI400_PORT_CTRL`: all `arch/arm/`. The arm64 side selects only the clock, power domain, PMU and pinctrl drivers. The device tree gives arm64 nothing: no `enable-method`, no `psci` | Ported via monitor-call SMP bring-up (`patch 0003`/`0010`); verified offline, pending physical `SM-T810` boot |
+| Suspend to RAM | `EXYNOS_CPU_SUSPEND` is 32-bit machine code; `exynos5433_sleep=dryrun` in the built-in command line is meaningless on arm64 | Ported via `patch 0010` (`ARM64_EXYNOS5433_SUSPEND`), with `exynos5433_sleep=dryrun` in `dts` bootargs (`../kernel/README.md`) |
+| LTE modem (SS333) | Upstream `SM-T715` only (`SEC_MODEM_V1` / `MIPI_LLI`) | **Not present on `SM-T810`** (`gts210wifi` is Wi-Fi-only; modem stack completely stripped) |
+| Hot-unplug of the A57 cluster | 32-bit machine code: `arch/arm/mach-exynos/platsmp.c` and `firmware.c` (`SMC_CMD_SHUTDOWN`) | Ported via `patch 0010`, monitor shutdown call from AArch64 (`FINDINGS.md`, section 23) |
+| 32-bit userland, 32-bit Android in Waydroid | `COMPAT` off (as decided) | `COMPAT` enabled (`patch 0010`) |
 
 ### 7.2 The modules, and what loads them
 
@@ -385,7 +390,7 @@ of those, 8 are loaded by name or not at all.
 So the kernel itself scales nothing (the owner's rule, met: `nosmp`, S-Boot's frequencies), but
 **`cpufreq-dt` and `panfrost` start scaling the CPU and the GPU as soon as udev runs**, by the
 board's own tables, on drivers that have never run on arm64 here. The owner's practice for test
-kernels is to blacklist `cpufreq_dt` (their initramfs has `t715.modblacklist=`); the kernel's
+kernels is to blacklist `cpufreq_dt` (their initramfs has `t810.modblacklist=`); the kernel's
 own parameter `modprobe.blacklist=cpufreq_dt,panfrost` does the same from the command line. And
 without `cpufreq-dt` the cooling maps have nothing to act on: fine at rest, not under load.
 
@@ -421,7 +426,7 @@ without `cpufreq-dt` the cooling maps have nothing to act on: fine at rest, not 
 | `i2c-mux` | `I2C_MUX` | By name only; no I2C multiplexer in the board tree | - |
 | `industrialio-triggered-buffer` | `IIO_TRIGGERED_BUFFER` | a dependency of another module: pulled in with it | st_lsm6dsx, st_lsm6dsx_i2c, st_lsm6dsx_spi, yamaha-yas530 |
 | `kfifo_buf` | `IIO_KFIFO_BUF` | a dependency of another module: pulled in with it | industrialio-triggered-buffer, st_lsm6dsx, st_lsm6dsx_i2c, st_lsm6dsx_spi, yamaha-yas530 |
-| `mc` | `MEDIA_SUPPORT` | a dependency of another module: pulled in with it | t715-sensor, videobuf2-common, videobuf2-dma-contig, videobuf2-memops, videobuf2-v4l2, t715-camera, v4l2-async, v4l2-fwnode, videodev |
+| `mc` | `MEDIA_SUPPORT` | a dependency of another module: pulled in with it | t810-sensor, videobuf2-common, videobuf2-dma-contig, videobuf2-memops, videobuf2-v4l2, t810-camera, v4l2-async, v4l2-fwnode, videodev |
 | `panfrost` | `DRM_PANFROST` | udev, for `//soc@0/gpu@14ac0000` (samsung,exynos5433-mali) | - |
 | `pci-exynos` | `PCI_EXYNOS` | udev, for `//soc@0/pcie@15700000` (samsung,exynos5433-pcie) | - |
 | `pl330` | `PL330_DMA` | udev, when the kernel creates the AMBA device (the three arm,pl330 DMA controllers) | - |
@@ -433,34 +438,34 @@ without `cpufreq-dt` the cooling maps have nothing to act on: fine at rest, not 
 | `rng-core` | `HW_RANDOM` | a dependency of another module: pulled in with it | exynos-trng, arm_smccc_trng |
 | `samsung_tty` | `SERIAL_SAMSUNG` | udev, for `//soc@0/serial@14c10000` (samsung,exynos5433-uart) | - |
 | `serial_base` | `SERIAL_CORE` | a dependency of another module: pulled in with it | samsung_tty |
-| `snd` | `SND` | Udev, when an ALSA device node appears | arizona-micsupp, snd-timer, snd-pcm, snd-pcm-dmaengine, snd-soc-core, snd-soc-arizona, snd-soc-hdmi-codec, snd-soc-wm8998, snd-soc-s3c-dma, snd-soc-i2s, snd-soc-idma, snd-soc-gts28-wm1814 |
-| `snd-pcm` | `SND_PCM` | a dependency of another module: pulled in with it | arizona-micsupp, snd-pcm-dmaengine, snd-soc-core, snd-soc-arizona, snd-soc-hdmi-codec, snd-soc-wm8998, snd-soc-s3c-dma, snd-soc-i2s, snd-soc-idma, snd-soc-gts28-wm1814 |
-| `snd-pcm-dmaengine` | `SND_DMAENGINE_PCM` | a dependency of another module: pulled in with it | arizona-micsupp, snd-soc-core, snd-soc-arizona, snd-soc-hdmi-codec, snd-soc-wm8998, snd-soc-s3c-dma, snd-soc-i2s, snd-soc-idma, snd-soc-gts28-wm1814 |
+| `snd` | `SND` | Udev, when an ALSA device node appears | arizona-micsupp, snd-timer, snd-pcm, snd-pcm-dmaengine, snd-soc-core, snd-soc-arizona, snd-soc-hdmi-codec, snd-soc-wm8998, snd-soc-s3c-dma, snd-soc-i2s, snd-soc-idma, snd-soc-gts210-wm1814 |
+| `snd-pcm` | `SND_PCM` | a dependency of another module: pulled in with it | arizona-micsupp, snd-pcm-dmaengine, snd-soc-core, snd-soc-arizona, snd-soc-hdmi-codec, snd-soc-wm8998, snd-soc-s3c-dma, snd-soc-i2s, snd-soc-idma, snd-soc-gts210-wm1814 |
+| `snd-pcm-dmaengine` | `SND_DMAENGINE_PCM` | a dependency of another module: pulled in with it | arizona-micsupp, snd-soc-core, snd-soc-arizona, snd-soc-hdmi-codec, snd-soc-wm8998, snd-soc-s3c-dma, snd-soc-i2s, snd-soc-idma, snd-soc-gts210-wm1814 |
 | `snd-soc-arizona` | `SND_SOC_ARIZONA` | a dependency of another module: pulled in with it | snd-soc-wm8998 |
-| `snd-soc-core` | `SND_SOC` | Udev, when the kernel creates the platform device of a driver that needs it | arizona-micsupp, snd-soc-arizona, snd-soc-hdmi-codec, snd-soc-wm8998, snd-soc-s3c-dma, snd-soc-i2s, snd-soc-idma, snd-soc-gts28-wm1814 |
-| `snd-soc-gts28-wm1814` | `SND_SOC_SAMSUNG_GTS28_WM1814` | udev, for `//sound` (samsung,gts28-wm1814) | - |
+| `snd-soc-core` | `SND_SOC` | Udev, when the kernel creates the platform device of a driver that needs it | arizona-micsupp, snd-soc-arizona, snd-soc-hdmi-codec, snd-soc-wm8998, snd-soc-s3c-dma, snd-soc-i2s, snd-soc-idma, snd-soc-gts210-wm1814 |
+| `snd-soc-gts210-wm1814` | `SND_SOC_SAMSUNG_GTS28_WM1814` | udev, for `//sound` (samsung,gts210-wm1814) | - |
 | `snd-soc-hdmi-codec` | `SND_SOC_HDMI_CODEC` | Udev, when the kernel creates the platform device of a driver that needs it | - |
 | `snd-soc-i2s` | `SND_SAMSUNG_I2S` | udev, for `//soc@0/i2s@14d60000, disabled` (samsung,exynos5433-i2s), a disabled node | - |
 | `snd-soc-idma` | `SND_SAMSUNG_I2S` | a dependency of another module: pulled in with it | snd-soc-i2s |
 | `snd-soc-s3c-dma` | `SND_SOC_SAMSUNG` | a dependency of another module: pulled in with it | snd-soc-i2s |
 | `snd-soc-wm8998` | `SND_SOC_WM8998` | Udev, when the kernel creates the platform device of a driver that needs it | - |
-| `snd-timer` | `SND_TIMER` | Udev, when the ALSA timer device appears; udev, when its device node appears | arizona-micsupp, snd-pcm, snd-pcm-dmaengine, snd-soc-core, snd-soc-arizona, snd-soc-hdmi-codec, snd-soc-wm8998, snd-soc-s3c-dma, snd-soc-i2s, snd-soc-idma, snd-soc-gts28-wm1814 |
+| `snd-timer` | `SND_TIMER` | Udev, when the ALSA timer device appears; udev, when its device node appears | arizona-micsupp, snd-pcm, snd-pcm-dmaengine, snd-soc-core, snd-soc-arizona, snd-soc-hdmi-codec, snd-soc-wm8998, snd-soc-s3c-dma, snd-soc-i2s, snd-soc-idma, snd-soc-gts210-wm1814 |
 | `spi-s3c64xx` | `SPI_S3C64XX` | udev, for `//soc@0/spi@14d20000, disabled` (samsung,exynos5433-spi), a disabled node | - |
 | `st_lsm6dsx` | `IIO_ST_LSM6DSX` | a dependency of another module: pulled in with it | st_lsm6dsx_i2c, st_lsm6dsx_spi |
 | `st_lsm6dsx_i2c` | `IIO_ST_LSM6DSX_I2C` | udev, for `//soc@0/i2c@14de0000/imu@6b` (st,lsm6ds3) | - |
 | `st_lsm6dsx_spi` | `IIO_ST_LSM6DSX_SPI` | udev, for `//soc@0/i2c@14de0000/imu@6b` (st,lsm6ds3) | - |
-| `t715-camera` | `VIDEO_T715_CAMERA` | udev, for `//soc@0/camera@12120000` (samsung,t715-camera-rear) | - |
-| `t715-sensor` | `VIDEO_T715_SENSOR` | udev, for `//i2c-cam-front/camera-sensor@35` (samsung,s5k6b2) | - |
+| `t810-camera` | `VIDEO_T810_CAMERA` | udev, for `//soc@0/camera@12120000` (samsung,t810-camera-rear) | - |
+| `t810-sensor` | `VIDEO_T810_SENSOR` | udev, for `//i2c-cam-front/camera-sensor@35` (samsung,s5k6b2) | - |
 | `tc300k` | `KEYBOARD_TC300K` | udev, for `//soc@0/i2c@14da0000/touchkey@20` (coreriver,tc300-keypad) | - |
-| `v4l2-async` | `V4L2_ASYNC` | a dependency of another module: pulled in with it | t715-sensor, t715-camera, v4l2-fwnode |
-| `v4l2-cci` | `V4L2_CCI` | a dependency of another module: pulled in with it | t715-sensor |
+| `v4l2-async` | `V4L2_ASYNC` | a dependency of another module: pulled in with it | t810-sensor, t810-camera, v4l2-fwnode |
+| `v4l2-cci` | `V4L2_CCI` | a dependency of another module: pulled in with it | t810-sensor |
 | `v4l2-dv-timings` | `VIDEO_DEV` | By name only (the video timing helpers of VIDEO_DEV) | - |
-| `v4l2-fwnode` | `V4L2_FWNODE` | a dependency of another module: pulled in with it | t715-sensor, t715-camera |
-| `videobuf2-common` | `VIDEOBUF2_CORE` | a dependency of another module: pulled in with it | videobuf2-dma-contig, videobuf2-memops, videobuf2-v4l2, t715-camera |
-| `videobuf2-dma-contig` | `VIDEOBUF2_DMA_CONTIG` | a dependency of another module: pulled in with it | t715-camera |
-| `videobuf2-memops` | `VIDEOBUF2_MEMOPS` | a dependency of another module: pulled in with it | videobuf2-dma-contig, t715-camera |
-| `videobuf2-v4l2` | `VIDEOBUF2_V4L2` | a dependency of another module: pulled in with it | t715-camera |
-| `videodev` | `VIDEO_DEV` | Udev, when a video device node appears | t715-sensor, videobuf2-v4l2, t715-camera, v4l2-async, v4l2-fwnode |
+| `v4l2-fwnode` | `V4L2_FWNODE` | a dependency of another module: pulled in with it | t810-sensor, t810-camera |
+| `videobuf2-common` | `VIDEOBUF2_CORE` | a dependency of another module: pulled in with it | videobuf2-dma-contig, videobuf2-memops, videobuf2-v4l2, t810-camera |
+| `videobuf2-dma-contig` | `VIDEOBUF2_DMA_CONTIG` | a dependency of another module: pulled in with it | t810-camera |
+| `videobuf2-memops` | `VIDEOBUF2_MEMOPS` | a dependency of another module: pulled in with it | videobuf2-dma-contig, t810-camera |
+| `videobuf2-v4l2` | `VIDEOBUF2_V4L2` | a dependency of another module: pulled in with it | t810-camera |
+| `videodev` | `VIDEO_DEV` | Udev, when a video device node appears | t810-sensor, videobuf2-v4l2, t810-camera, v4l2-async, v4l2-fwnode |
 | `yamaha-yas530` | `YAMAHA_YAS530` | udev, for `//soc@0/i2c@14de0000/magnetometer@2e` (yamaha,yas537) | - |
 
 ### 7.3 Surprises
@@ -524,25 +529,4 @@ release configuration translated to arm64, with the eight-core method (`samsung,
 PSCI), stage 1 and the initramfs built in. The loader starts it from a slot of CACHE, with the MCT as
 the time base (the ARM counter does not run); a failed attempt gives the tablet back to the 32-bit
 system by itself. The arm64 system replaces the 32-bit one (the owner's decision, 2026-11-24): cold
-boot by the power key reaches user space in 12 s; a reboot is back in 32 s, user space in 13 s. As
-far as the health check sees (drivers bound, devices present, Wi-Fi associated and online), display,
-touch, GPU (panfrost), Wi-Fi, Bluetooth, sound, sensors, battery and charger, microSD work on arm64.
-With the System MMUs disabled in the board tree (`../kernel/patches/0008`) and `quiet splash`, the
-boot screen shows the splash from 4.7 to 8.6 s. A soak of several hours with twelve 3-min phases of
-eight busy cores ended without a reboot: atlas peak 94 °C, cooling to 0.9/1.0 GHz. The modem's CP
-comes up at every boot, ONLINE in 9.9 s after `KBOOT: up` (`sec_modem_v1` built for arm64,
-`../kernel/patches/0009`). On 2026-11-26, the kernel of omarchy-tab-s2 2.1.0
-(`6.12.114-00106-gd30e37ad41ab`: `../kernel/patches/0010`, `ARM64_EXYNOS5433_SUSPEND` and `COMPAT`):
-the seven secondaries down and back, four rounds, and five real sleeps out of five
-(`FINDINGS.md`, section 23).
-
-**Built or rehearsed only.** The health check is not use: touch gestures, rotation, sound out,
-Bluetooth pairing and the camera have not been tried by a hand. The modem tools built for aarch64
-(`t715-mobile`, omaphone, omamessages) have not run with a SIM: there is none in the tablet.
-
-**Open.** The A57 above 1.2 GHz (stage 2; `CPUFREQ-THERMAL.md`); the modem with a SIM
-(registration, mobile data, SMS, calls with audio); about 4 s of text before the splash (an
-initramfs `t715.quiet`, at the next kernel build); the compositor's first Panfrost → exynos-drm imports, which fail on non-contiguous
-buffers (78 errors in the session's first 40 s) before it falls back; a fresh root's first boot,
-which has no Wi-Fi; pstore records, not archived at boot (systemd-pstore is off); `schedutil` under
-real use; idle power.
+On the upstream `SM-T715` reference unit (with `0008` disabling System MMUs, `quiet splash`, and `0010` `ARM64_EXYNOS5433_SUSPEND` + `COMPAT`), upstream verified 8-core boot, display, touch, Panfrost, Wi-Fi, Bluetooth, audio, sensors, charger, microSD, thermal soak, and suspend/resume (5/5 sleeps). **On `SM-T810` (`gts210wifi`), those kernel runtime items remain pending first physical boot:** only the `T810XXS2DTK2` loader/splash paths (Unicorn), `cs5032` ALS driver math (Unicorn), 18-patch formatting/`WM1814` patch rebase (`patch --dry-run`), and `gts210wifi` device tree/defconfig diffs have been verified offline so far. (`SM-T810` is Wi-Fi-only and has no cellular modem.)

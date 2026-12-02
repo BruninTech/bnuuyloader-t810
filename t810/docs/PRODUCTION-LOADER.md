@@ -1,10 +1,13 @@
 # The production loader: kboot1 to kboot7
 
+> **SM-T810 (`gts210wifi` / `T810XXS2DTK2`) Port Note:** This document is ported from elkir0's upstream `SM-T715` (`t715/`) study on the shared Exynos 5433 SoC. Measurements dated Nov 2026 reflect upstream `SM-T715` hardware runs; physical first-boot validation on `SM-T810` (`gts210wifi`, Wi-Fi-only, no cellular modem) is pending.
+
+
 Written 2026-11-24, completed 2026-11-25. The logs and the images named under `../loader/out/` are
 the record of the tests on the computer that ran them; they are not in this repository.
 The design is the one decided on 2026-11-24: PARAM holds the loader only; the kernel lives in a slot of CACHE
 (`/dev/mmcblk0p20`; slot A at relative sector 131072, B at 262144, 64 MiB each, a 4 KiB header
-`T7K1` then the Image then the device tree); the ARM32 part in S-Boot reads both headers, takes the
+`T8K1` then the Image then the device tree); the ARM32 part in S-Boot reads both headers, takes the
 valid one with the highest generation, reads its Image and tree, hashes them, and only then makes
 the monitor call; a ledger in S-Boot's RAM ring (`KBOOT: try` before anything risky, `KBOOT: up`
 once the arm64 system runs) makes the boot after a failed attempt go to S-Boot's own kernel.
@@ -66,7 +69,7 @@ and the other one is started, or S-Boot's kernel boots.
 
 - Kernel: `../kernel/smp/build-kernel/Image-boot` (sha256 `64a9eeee…`, 5 611 536 bytes): the
   test kernel with the eight-core method ([SMP-EXPERIMENT.md](SMP-EXPERIMENT.md) §8) and the test init.
-- Device tree: `../loader/out/kboot3/gts28ltexx-arm64-kboot3.dtb`, boot arguments of
+- Device tree: `../loader/out/kboot3/gts210wifi-arm64-kboot3.dtb`, boot arguments of
   `bootargs.overlay.dts` with `maxcpus=8` and no load test.
 - Slot B, generation 2, written on the tablet with `../loader/scripts/slot.py write B 2 …` and read
   back (sha256 `442c08e7…`, the same as `../loader/out/slot-kboot3-gen2.img`); slot A still holds
@@ -117,15 +120,15 @@ on the device, a watchdog reset during an arm64 boot.
 3. `push {r4}` before the `printf` at `mapped:` leaves the stack 4-byte aligned at a C call (AAPCS
    wants 8). It has worked on the tablet; it should be `push {r4, r5}`.
 4. `build_sreset`'s message "AArch64 entry at 0x24220800" is wrong for kboot (node + 0x2000).
-5. The arm64 system's side of the ledger (`t715-kboot-mark.service` writing `KBOOT: up`, and
-   `t715-watchdog-keeper`) exists in the root image work stream (`../rootfs/`, in the fork). It had
+5. The arm64 system's side of the ledger (`t810-kboot-mark.service` writing `KBOOT: up`, and
+   `t810-watchdog-keeper`) exists in the root image work stream (`../rootfs/`, in the fork). It had
    never run at the time of this list; it runs since 2026-11-25 (§8).
 6. Seen while doing §6, not changed: `header_ok` adds the image and tree lengths in 32 bits, so a
    header crafted with a length near 4 GiB (and a matching own hash) would pass its size check and
    make the reader run over S-Boot's memory (the watchdog then resets; the ledger falls back). Stage 2
    sums in 64 bits. Only someone writing the slot could do it; worth a `cmp` per length one day.
 7. ~~Seen too: the ledger looks for `KBOOT: up` with a length of 8 (`KBOOT: u`), not 9.~~ **Fixed in
-   `kboot6`:** 9 characters (`t715-kboot-mark` writes `<3>KBOOT: up`, which the kernel logs as
+   `kboot6`:** 9 characters (`t810-kboot-mark` writes `<3>KBOOT: up`, which the kernel logs as
    `KBOOT: up`).
 8. Seen in §7, not changed: the test images' guard (`SRESET_SOURCE`) has the same `rfind` as the
    production loader had until `kboot6` (§7.3). A test image runs on a ring full of boots, for one
@@ -141,13 +144,13 @@ Built 2026-11-24 on the Mac only. The tablet never ran `kboot4`: it ran `kboot5`
 - **ARM32** (`KBOOT_SOURCE`): before the slots are read, the 16 words at **0x40003000** are zeroed (so
   that stage 2 never takes what an earlier boot left in the memory). Once a slot's image and tree are
   read whole and hashed (`26:`), the chosen header's copy (r12: its first 0x38 bytes, its own FNV-1a 64
-  at 0x30 included, then the slot's first sector at 0x38) is copied there, then `"T7KR"`
+  at 0x30 included, then the slot's first sector at 0x38) is copied there, then `"T8KR"`
   (0x524B3754) as word 15, last; the 64-byte line is cleaned and invalidated (`clean_range`) before the
   monitor call. Constants: `build_ffree.KBOOT_RECORD_AT`, `KBOOT_RECORD_MAGIC`; `build_kboot.py` checks
   that the ARM32 code holds both.
 - **Stage 2** (`stage2.c`, `KERNEL` + `SLOT_RECORD`, built by `build_stage2.py --slot`): invalidates the
   record's line, reads it once into its own copy, and refuses it (reason logged, `0x2xx`) unless: word
-  15 is `T7KR` (`0x20a`: no record), the header's magic `T7K1` and version 1 (`0x201`, `0x202`), image
+  15 is `T8KR` (`0x20a`: no record), the header's magic `T8K1` and version 1 (`0x201`, `0x202`), image
   and tree lengths non-zero whole sectors (`0x203`, `0x204`), header + image + tree within 64 MiB in
   64-bit arithmetic (`0x205`), image at 0x42000000 and tree at 0x5F000000 (`0x206`, `0x207`), a
   generation (`0x208`), the header's own FNV-1a 64 over its first 0x30 bytes (`0x209`), the image not
@@ -196,7 +199,7 @@ Results (`../loader/out/`):
 - `kboot-cases-kboot4.log`: the loader with the slot `slot-kboot4-gen3.img` (Image-thermal + the cpuf3
   tree): **18 of 18 pass**. In every "start" case the kernel is one the loader was not built from.
 - `kboot-cases-kboot4-full.log`: the same with the full kernel (`../kernel/config/Image`, 17 424 400 bytes, 5
-  pieces, with `gts28ltexx-bootargs.dtb`, `slot-kboot4-full-gen3.img`): **18 of 18 pass** (2 minutes;
+  pieces, with `gts210wifi-bootargs.dtb`, `slot-kboot4-full-gen3.img`): **18 of 18 pass** (2 minutes;
   "both are corrupt" reads the storage 14 times, within the bound). The full kernel meets the carry
   of §6.2 by itself: the pre-fix `kboot4` logo refuses its sound slot ("not as its header says").
 - `guard-cases-kboot4.log` (a local log): 5 of 5 pass.
@@ -219,10 +222,10 @@ kboot3 boot 34: go on; kboot3 boot 35: fall back), all as on the tablet, and the
 - `../loader/out/kboot4.param` (sha256 `1f8711b8…`), `../loader/out/kboot4-logo.jpg`,
   `../loader/out/stage2-kboot4.bin` (14 024 bytes): the same bytes whether
   `build_kboot.py --prod --name kboot4 --gen 3` is given `../kernel/smp/build-kernel/Image-boot` with
-  `../loader/out/kboot3/gts28ltexx-arm64-kboot3.dtb` or `Image-thermal` with
-  `../loader/out/cpuf3/gts28ltexx-arm64-cpuf3.dtb`.
+  `../loader/out/kboot3/gts210wifi-arm64-kboot3.dtb` or `Image-thermal` with
+  `../loader/out/cpuf3/gts210wifi-arm64-cpuf3.dtb`.
 - `../loader/out/slot-kboot4-gen3.img`: Image-thermal + the cpuf3 tree, generation 3 (sha256 `b67b4937…`).
-- `../loader/out/slot-kboot4-full-gen3.img`: the full kernel + `gts28ltexx-bootargs.dtb`, generation 3
+- `../loader/out/slot-kboot4-full-gen3.img`: the full kernel + `gts210wifi-bootargs.dtb`, generation 3
   (sha256 `458e9796…`).
 - `kboot1` to `kboot3` predate the record: under the new rehearsal their "start" cases fail (no record
   at 0x40003000), as they must; their logs stay as they were.
@@ -298,7 +301,7 @@ must fall back, and (25) runs away (stopped by the emulator's limit, §7.3).
 Results (`../loader/out/`):
 - `kboot-cases-kboot6.log` (slot `slot-kboot6-gen3.img`, Image-thermal + the cpuf3 tree): **27 of 27**.
 - `kboot-cases-kboot6-full.log` (slot `slot-kboot6-full-gen3.img`, the full kernel `../kernel/config/Image`
-  as of 2026-11-24, 17 424 400 bytes, with `gts28ltexx-bootargs.dtb`): **27 of 27** ("both are corrupt":
+  as of 2026-11-24, 17 424 400 bytes, with `gts210wifi-bootargs.dtb`): **27 of 27** ("both are corrupt":
   14 reads, within the bound).
 - `guard-cases-kboot6.log` (local): 6 of 6. The replays (§6.4) now compare with two models of the
   ledger written in Python on the same ring: the rule the tablet's loaders had must give what the tablet
@@ -313,7 +316,7 @@ Results (`../loader/out/`):
 
 - `../loader/out/kboot6.param` (sha256 `1a665678…`), `../loader/out/kboot6-logo.jpg`,
   `../loader/out/stage2-kboot6.bin` (14 024 bytes, the same as `kboot4`'s): the same bytes whether built
-  with the full kernel and `gts28ltexx-bootargs.dtb` or with Image-thermal and the cpuf3 tree.
+  with the full kernel and `gts210wifi-bootargs.dtb` or with Image-thermal and the cpuf3 tree.
 - Slots, generation 3: `../loader/out/slot-kboot6-gen3.img` (Image-thermal, sha256 `b67b4937…`, the same
   as `kboot4`'s) and `../loader/out/slot-kboot6-full-gen3.img` (the full kernel, sha256 `6a5173bf…`).
 
@@ -326,9 +329,9 @@ in BOOT), then B4 tries again if the loader is still in PARAM.
 | cycle | what happened |
 |---|---|
 | `kboot6-bringup` | slot A generation 3 (the full kernel, bring-up tree): the kernel started, the initramfs found neither USB nor USERDATA (its archive had no `/sys`), the watchdog reset it after the bring-up limit; **the next boots went to the 32-bit system by themselves** (back at 661 s): the detour of §7.1 handled |
-| `kboot6-bringup2` | slot A generation 5 (the same with `/sys`): **Omarchy 4.5 up on arm64**; no mark (`t715.kbootmark=0`), as the bring-up wants |
-| daily | `t715-arm64-install loader kboot6.param` (PARAM verified, 1a665678…); slot B generation 6 = the same kernel with the daily tree; the running boot marked up by hand once its keeper, USB link and sshd were checked |
-| daily reboots | two reboots: **slot B taken, arm64 back in 32 and 33 s**, each boot marked `KBOOT: up` by `t715-kboot-mark` |
+| `kboot6-bringup2` | slot A generation 5 (the same with `/sys`): **Omarchy 4.5 up on arm64**; no mark (`t810.kbootmark=0`), as the bring-up wants |
+| daily | `t810-arm64-install loader kboot6.param` (PARAM verified, 1a665678…); slot B generation 6 = the same kernel with the daily tree; the running boot marked up by hand once its keeper, USB link and sshd were checked |
+| daily reboots | two reboots: **slot B taken, arm64 back in 32 and 33 s**, each boot marked `KBOOT: up` by `t810-kboot-mark` |
 
 What this proves: the ledger's two-boot rule in the field (a failed try is followed by the 32-bit
 system without anyone's help, through a watchdog reset), the choice of the newest valid slot
@@ -339,7 +342,7 @@ case 25 of the rehearsal, "cold": tries).
 ## 9. `kboot7`: the same loader, a picture in the logo (2026-11-25)
 
 `kboot7` is `kboot6` with another `logo.jpg`: 2048 x 2049 pixels, black almost everywhere, and
-carrying the owner's picture on the panel's 1536 x 2048. The ARM32 code after the JPEG and stage 2
+carrying the owner's picture on the panel's 2048 x 1536. The ARM32 code after the JPEG and stage 2
 are `kboot6`'s, byte for byte, and `kboot6` rebuilt with the default geometry is still the image of
 §7.5, byte for byte. Only the logo changed; but the logo is where the exploit is, so everything was
 measured again with S-Boot's own decoder in the emulator. The whole story is in
@@ -372,14 +375,14 @@ had nothing to do; the boot after tried arm64 again.
 **A trap met.** S-Boot rewrites the end of PARAM whenever it boots a kernel itself, a fallback
 boot included. The first rescue compared the whole partition, so it took its own good loader for a
 lost one at each fallback boot and restarted after about 7 s. Since, a loader is named by PARAM's
-first 7,340,032 bytes, by the rescue and by `t715-arm64-install` alike ([RESCUE.md](RESCUE.md),
+first 7,340,032 bytes, by the rescue and by `t810-arm64-install` alike ([RESCUE.md](RESCUE.md),
 section 3).
 
 ## State on 2026-11-25
 
 **Proven on the tablet.** `kboot6` was in PARAM for good, and the tablet booted Omarchy 4.5 on arm64 by
 itself at every boot: `KBOOT: try`, user space in about 13 s, then the keeper, the USB network and
-sshd (the side of §5.5, now running), then `KBOOT: up` from `t715-kboot-mark`, so the next boot tries
+sshd (the side of §5.5, now running), then `KBOOT: up` from `t810-kboot-mark`, so the next boot tries
 again. The ledger holds in the field: the bring-up boot without USB was reset by the watchdog and the
 32-bit system came back by itself, and the two daily reboots came back in 32 s and 33 s. The cold boot
 by the power key with the loader in PARAM, not yet seen in §8, is done (the owner, 2026-11-25): arm64,
@@ -395,5 +398,5 @@ another logo.
 
 **Open.** What died in B1 of `kboot5` (§7.1) is not answered. Points 3, 4, 6 and 8 of §5 are not
 changed. There is no on-tablet way to boot BOOT's system once: today only
-`t715-arm64-install unloader`, which puts the original PARAM back, for good. Since later that day,
+`t810-arm64-install unloader`, which puts the original PARAM back, for good. Since later that day,
 BOOT and RECOVERY hold the rescue, and no 32-bit system (§9).

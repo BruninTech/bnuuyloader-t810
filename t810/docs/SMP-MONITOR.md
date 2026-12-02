@@ -1,4 +1,7 @@
-# The secure monitor of the SM-T715 (Exynos 5433): its calls seen from AArch64
+# The secure monitor of the SM-T810 (Exynos 5433): its calls seen from AArch64
+
+> **SM-T810 (`gts210wifi` / `T810XXS2DTK2`) Port Note:** This document is ported from elkir0's upstream `SM-T715` (`t715/`) study on the shared Exynos 5433 SoC. Measurements dated Nov 2026 reflect upstream `SM-T715` hardware runs; physical first-boot validation on `SM-T810` (`gts210wifi`, Wi-Fi-only, no cellular modem) is pending.
+
 
 First version of 2026-11-24 (section 1). Sections 2 to 9 were written on 2026-11-26, for the
 hot-unplug and the suspend to RAM of a 64-bit kernel (patch 0010 of `../kernel/patches/`): how the

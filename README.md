@@ -1,23 +1,19 @@
 <p align="center"><img src="https://github.com/meowybnuuy/bnuuyloader/blob/main/bnuuy.gif?raw=true" width="128" height="128"></p>
 <h1 align="center">bnuuyloader for the Galaxy Tab S2</h1>
 
-<p align="center"><strong>Run 64-bit Linux on the Samsung Galaxy Tab S2 8.0 LTE (SM-T715).</strong><br>
-The complete adaptation of <a href="https://github.com/meowybnuuy/bnuuyloader">bnuuyloader</a> to one tablet.</p>
+<p align="center"><strong>Run 64-bit Linux on the Samsung Galaxy Tab S2 9.7 Wi-Fi (SM-T810 / gts210wifi).</strong><br>
+The adaptation of <a href="https://github.com/meowybnuuy/bnuuyloader">bnuuyloader</a> and <a href="https://github.com/elkir0/bnuuyloader">elkir0/bnuuyloader</a> (`t715/`) to the SM-T810.</p>
 
 The Galaxy Tab S2 has an Exynos 5433: a 64-bit SoC that Samsung's signed bootloader only starts in
 32 bits. [bnuuyloader](https://github.com/meowybnuuy/bnuuyloader), by **bnuuy**, found the way in,
 on a Galaxy Note 4: a vulnerability in the boot logo, CVE-2026-21155, lets code run inside the
 bootloader, early enough to switch the SoC to 64 bits and start a kernel of one's own.
 
-**This fork is that idea, made into a complete port for the Galaxy Tab S2.** It gathers what the
-adaptation produced since it began, on 2026-11-23: a loader that boots a 64-bit kernel at every
-power-on, a boot screen of the owner's choosing, a rescue that brings a lost loader back by itself,
-the kernel's patches, the tools, and the write-up of all that was found on the way. Since
-2026-11-25, one tablet boots Omarchy 4.5 in 64 bits by itself at every power-on.
+**This fork (`BruninTech/bnuuyloader-t810`) ports [elkir0/bnuuyloader](https://github.com/elkir0/bnuuyloader)'s Galaxy Tab S2 8.0 LTE (`t715/`) work to the Wi-Fi-only Galaxy Tab S2 9.7 (`SM-T810` / `gts210wifi`, bootloader `T810XXS2DTK2`) under [`t810/`](t810/), keeping upstream `t715/` intact as reference.** On top of upstream's entry principle and monitor call, it provides the T810 production loader (`kboot-t810` / `kboot-t810-splash`), 2048x1536 splash tooling, rescue patch for `BOOT`/`RECOVERY`, and 6.12 kernel patch series (with `ANA38401` 9.7" panel, `CS5032` light sensor, Wi-Fi-only `WM1814` audio routing, and 5870 mAh battery/48-point thermistor tables). Loader images are built and verified in Unicorn against `T810XXS2DTK2` `sboot.bin`; physical first-boot testing on the target `SM-T810` hardware is still pending.
 
-It is not affiliated with bnuuy, with Samsung, or with Omarchy.
+It is not affiliated with bnuuy, elkir0, Samsung, or Omarchy.
 
-<p align="center"><img src="t715/loader/art/splash-preview.png" width="230" alt="The boot screen: a white rabbit and a pale butterfly, centred on a black background"></p>
+<p align="center"><img src="t810/loader/art/splash-preview.png" width="230" alt="The boot screen: a white rabbit and a pale butterfly, centred on a black background"></p>
 
 *The boot screen. The tablet's own bootloader draws it before any kernel runs: the forged boot
 logo covers the whole panel. The picture is the owner's.*
@@ -26,12 +22,12 @@ logo covers the whole panel. The picture is the owner's.*
 
 | | |
 |---|---|
-| **A port of bnuuyloader to one tablet** | the Galaxy Tab S2 8.0 LTE (SM-T715), bootloader `T715XXU2CRH1`. The entry through the boot logo was rebuilt for this tablet's bootloader; everything after it was written for the tablet. |
-| **A loader for every boot** | it lives in the PARAM partition. It starts a 64-bit kernel from a slot of the CACHE partition, checks what it starts, and hands back to the tablet's own bootloader whenever it has nothing to start. |
-| **A boot screen** | the forged logo is the first thing the tablet shows. |
-| **A way back** | a failed attempt costs the next two boots; a lost loader is put back by the rescue, by itself. |
-| **A whole port, told** | the loader, the kernel, the tools, and fifteen documents on what was measured, what broke, how it was fixed, and how to do it again. |
-| **A turnkey install** | since omarchy-tab-s2 2.0.0, and in its current release, 2.4.0: an installer flashed once builds the loader on the tablet from its own PARAM ([t715/docs/GO-ARM64.md](t715/docs/GO-ARM64.md), section 1). One tablet tried; another firmware is refused. |
+| **A port of bnuuyloader to SM-T810** | the Galaxy Tab S2 9.7 Wi-Fi (`SM-T810` / `gts210wifi`), bootloader `T810XXS2DTK2` (ported from elkir0's `SM-T715` `T715XXU2CRH1` implementation under `t715/`). No cellular modem exists on this Wi-Fi-only SKU. |
+| **A loader for every boot** | it lives in the `PARAM` partition (`7 MiB` extent inside `8 MiB` `mmcblk0p8`). It starts a 64-bit kernel from a slot of the `CACHE` partition (`T8K1` magic), checks what it starts, and hands back to S-Boot whenever it has nothing to start. |
+| **A boot screen** | the forged logo covers the full `2048x1536` landscape framebuffer. |
+| **A way back** | a failed attempt costs the next two boots; a lost loader is put back by the rescue in `BOOT`/`RECOVERY`, by itself. |
+| **A whole port, told** | the `t810/` loader, kernel patch series, tools, and porting/findings docs derived from `T810XXS2DTK2`, `t810.pit`, LineageOS 18.1, and `stage1_tp.img`. |
+| **A turnkey install** | installer flow via [omarchy-tab-s2-t810](https://github.com/BruninTech/omarchy-tab-s2-t810) `boot/golden/` checks `T810XXS2DTK2` `PARAM` SHA-256 and builds `kboot-t810-splash` on-device ([t810/docs/GO-ARM64.md](t810/docs/GO-ARM64.md), section 1). |
 
 None of it would exist without bnuuy's work. The idea of entering through the boot logo, the
 principle of the entry, and the monitor call that makes 64 bits possible are bnuuyloader's:
@@ -42,64 +38,45 @@ what was added, and [CREDITS.md](CREDITS.md) who made what.
 
 | Part | What it does | Where |
 |---|---|---|
-| **The loader** | runs inside the bootloader at every boot, reads a kernel through the bootloader's own storage reader, checks its hashes, and starts it in 64 bits, with the eight cores | `t715/loader/`; [t715/README.md](t715/README.md) |
-| **The boot screen** | a picture on the whole panel, drawn by the bootloader itself, and the tool that makes a logo from any picture | `t715/loader/art/`; [t715/docs/SPLASH.md](t715/docs/SPLASH.md) |
-| **The rescue** | a small system for BOOT and RECOVERY that puts the loader known to work back when PARAM holds none | `t715/rescue/`; [t715/docs/RESCUE.md](t715/docs/RESCUE.md) |
-| **The kernel, in 64 bits** | nineteen patches on Linux 6.12.114: time without the stopped counter, the eight cores without PSCI, the board, hot-unplug and suspend to RAM, each core's deep idle state and the energy model for energy-aware scheduling, USB host through an OTG adapter, the video decoder's clock, the light sensor's driver, the headphone jack's detection, and a guard on the chip's voltage fuses; the daily kernel's configuration and its build | `t715/kernel/`; `t715/build-arm64.sh` |
-| **The Omarchy image** | not here: it is the system brick, in [omarchy-tab-s2](https://github.com/elkir0/omarchy-tab-s2), under [arm64/](https://github.com/elkir0/omarchy-tab-s2/tree/main/arm64): its build, its packages, the health check of a running tablet, and [everything about the image](https://github.com/elkir0/omarchy-tab-s2/blob/main/arm64/docs/ROOTFS.md). This fork carried a first copy of its recipes in release 0.9.0 | [omarchy-tab-s2's arm64/](https://github.com/elkir0/omarchy-tab-s2/tree/main/arm64) |
-| **The tools** | the installer (the kernel's slots, the root, the loader), the test cycle job, the readers of the bootloader's log | `t715/tools/`; `t715/loader/scripts/` |
-| **The documentation** | the findings, with addresses and register values; the loader cycle by cycle; the eight cores; the kernel configuration; the roadmap | `t715/docs/` |
-| **A guide in two routes** | the short one (download, flash, boot) and the long one for power users, in order, with a way back at every step | [t715/docs/GO-ARM64.md](t715/docs/GO-ARM64.md) |
+| **The loader (`t810/`)** | runs inside S-Boot `T810XXS2DTK2` at every boot, reads a kernel through S-Boot's storage reader (`0x0206ba78`), checks its hashes, and starts it in 64 bits with all eight cores | `t810/loader/`; [t810/README.md](t810/README.md) |
+| **The boot screen** | a picture on the whole `2048x1536` panel, drawn by S-Boot itself, and the tool that makes a logo from any picture | `t810/loader/art/`; [t810/docs/SPLASH.md](t810/docs/SPLASH.md) |
+| **The rescue** | a small system for `BOOT` and `RECOVERY` that restores a working `PARAM` loader when `PARAM` holds none | `t810/rescue/`; [t810/docs/RESCUE.md](t810/docs/RESCUE.md) |
+| **The kernel, in 64 bits** | eighteen `SM-T810` patches on Linux 6.12.114 (MCT time base, non-PSCI SMP + hotplug/suspend, `gts210wifi` DT with `ANA38401` 2048x1536 panel, Wi-Fi-only `WM1814` audio + jack detection, `CS5032` light sensor, cpuidle/EM, USB OTG host, MFC clock, ASV guard); configuration and build | `t810/kernel/`; `t810/build-arm64.sh` |
+| **The Omarchy image** | in the sibling fork [omarchy-tab-s2-t810](https://github.com/BruninTech/omarchy-tab-s2-t810), under [arm64/](https://github.com/BruninTech/omarchy-tab-s2-t810/tree/main/arm64) (ported from [elkir0/omarchy-tab-s2](https://github.com/elkir0/omarchy-tab-s2)) | [omarchy-tab-s2-t810 arm64/](https://github.com/BruninTech/omarchy-tab-s2-t810/tree/main/arm64) |
+| **The tools** | installer helpers (`t810-arm64-install`), `PARAM` builder, Unicorn case runner, ring readers (`seclog_dump`) | `t810/tools/`; `t810/loader/scripts/` |
+| **The documentation** | S-Boot addresses, `SM-T715` vs `SM-T810` hardware diffs, porting plan, findings, rescue, kernel configuration, roadmap | `t810/docs/` |
+| **A guide in two routes** | the short route (download/install) and the long route for power users | [t810/docs/GO-ARM64.md](t810/docs/GO-ARM64.md) |
 
-## What works today
+## Verification status (`SM-T810`)
 
-State on 2026-11-29. Tested on one tablet: bootloader `T715XXU2CRH1`, hardware revision 9.
+- **Build & emulator verified:** `build_kboot.py --prod --verify` passes for both `kboot-t810.param` and `kboot-t810-splash.param` against `T810XXS2DTK2` `sboot.bin` and `param.bin`; `kboot_cases.py` passes **27/27** scenarios in Unicorn; `decode_and_draw` verifies the `2048x1536` landscape splash framebuffer; `cs5032` lux math verified against vendor coefficients.
+- **Awaiting physical first boot on SM-T810:** On-device execution of `kboot-t810` on physical `T810XXS2DTK2` hardware, Linux 6.12 `SM-T810` kernel boot, 8-core SMP, sleep/resume, USB OTG, MFC, `CS5032` I2C probe, and `WM1814` audio jack detection have not yet been run on the target tablet. Upstream's `t715/` reference column below summarizes elkir0's tested `SM-T715` hardware baseline (`T715XXU2CRH1`).
 
-| What | State |
+<details>
+<summary>Upstream SM-T715 (t715/) hardware-tested baseline by elkir0 (kept intact in t715/)</summary>
+
+| What | State on upstream SM-T715 (`T715XXU2CRH1`, rev 9) |
 |---|---|
 | ARM32 code inside S-Boot, from a forged boot logo | works, and hands control back to S-Boot |
 | AArch64 at EL2, through the same monitor call as upstream | works, on the boot core and on the others |
-| The production loader, in PARAM for good | `kboot7`: runs at every boot of the tablet since 2026-11-25 |
-| The boot screen: S-Boot's own logo carrying a picture on the whole panel | works since 2026-11-25 ([t715/docs/SPLASH.md](t715/docs/SPLASH.md)) |
-| Linux 6.12.114 arm64, read from a slot of the CACHE partition, hashed, started at EL1 | works, with its eight cores |
-| Omarchy 4.5 on arm64 as the tablet's daily system | user space in about 13 s; a soak of three hours with eight busy cores |
-| Suspend to RAM and hot-unplug on arm64, without PSCI | since 2026-11-26, the kernel of omarchy-tab-s2 2.1.0: five real sleeps out of five, with the modem and the Wi-Fi chip powered down first ([t715/kernel/README.md](t715/kernel/README.md)) |
-| Deep CPU idle and energy-aware scheduling, without PSCI | since 2026-11-27, the kernel of omarchy-tab-s2 2.2.0: each core powers down when idle (C2), the scheduler places work by its energy cost, and the A57s go offline while the screen is dark; about 110 mW less ([t715/docs/CPUIDLE.md](t715/docs/CPUIDLE.md), [t715/docs/ENERGY-MODEL.md](t715/docs/ENERGY-MODEL.md)) |
-| USB host through an OTG adapter | since 2026-11-28, the kernel of omarchy-tab-s2 2.3.0: a USB flash disk behind a micro-USB OTG adapter is powered, enumerates and mounts; the adapter out, the port is a device again, and the computer's cable back, charging and the network link ([t715/docs/USB-OTG.md](t715/docs/USB-OTG.md)) |
-| The video decoder, fed from its clock | omarchy-tab-s2 2.4.0's kernel: s5p-mfc registers a decoder and an encoder; a 1080p30 H.264 clip decoded at 150 fps for 0.54 s of CPU, against 135 fps for 8.00 s in software ([t715/kernel/README.md](t715/kernel/README.md)) |
-| The light sensor's driver | omarchy-tab-s2 2.4.0's kernel: the CM36652's driver probes, and the image's automatic brightness follows it; the lux scale is an approximation ([t715/kernel/README.md](t715/kernel/README.md)) |
-| The headphone jack's detection | omarchy-tab-s2 2.4.0's kernel: plugged in, the sound moves from the speaker to the headphones, and back when pulled out; a headset's microphone was not tried ([t715/kernel/README.md](t715/kernel/README.md)) |
-| The chip check: a guard on the chip's ASV fuses | omarchy-tab-s2 2.4.0's kernel, since 2026-11-28: the fuses are read at boot, and on any chip other than the reference one the CPU and GPU frequency tables are removed ([t715/docs/ASV-STUDY.md](t715/docs/ASV-STUDY.md)) |
-| A release's kernel, rebuilt byte for byte | from fresh clones of omarchy-tab-s2 and this fork on GitHub, and Linux 6.12.114 from kernel.org, 2.4.0's `Image`, both device trees and its 112 modules, byte for byte (2026-11-29) ([t715/kernel/README.md](t715/kernel/README.md#rebuilding-the-kernel-of-a-release)) |
-| The way back after a failed attempt | seen on the tablet: the loader hands the next two boots to the rescue in BOOT, then arm64 is tried again |
-| The rescue ([t715/docs/RESCUE.md](t715/docs/RESCUE.md)) | in BOOT and RECOVERY; seen once putting a lost loader back by itself: arm64 again 35 s after the restart |
-| A turnkey install (download, flash, it installs) | omarchy-tab-s2 2.4.0's installer (since 2.0.0): [t715/docs/GO-ARM64.md](t715/docs/GO-ARM64.md), section 1 |
-| Another unit, another firmware | not tried |
+| The production loader, in PARAM for good | `kboot7`: ran at every boot since 2026-11-25 (`t715/`) |
+| Suspend, cpuidle, EM, USB OTG, MFC, ASV guard, rescue | tested on elkir0's physical SM-T715 unit (`t715/docs/FINDINGS.md`) |
 
-What was found about this tablet's S-Boot and about arm64 Linux on it is written up in
-[`t715/docs/FINDINGS.md`](t715/docs/FINDINGS.md). How the loader works and how to work with it:
-[`t715/README.md`](t715/README.md). How to pass a tablet from the 32-bit system to arm64, in
-order, with a way back at every step: [`t715/docs/GO-ARM64.md`](t715/docs/GO-ARM64.md).
+</details>
+
+What was found for `SM-T810` (`T810XXS2DTK2`) vs `SM-T715` is written up in
+[`t810/docs/FINDINGS.md`](t810/docs/FINDINGS.md) and [`t810/docs/PORTING-PLAN.md`](t810/docs/PORTING-PLAN.md). How the loader works and how to work with it:
+[`t810/README.md`](t810/README.md). How to install arm64 on a tablet in order:
+[`t810/docs/GO-ARM64.md`](t810/docs/GO-ARM64.md).
 
 ## Two ways to use it
 
-- **The short route: download, flash, it installs.** [omarchy-tab-s2](https://github.com/elkir0/omarchy-tab-s2)'s
-  release 2.4.0 brings the arm64 image and an installer flashed once with Odin or Heimdall. The
-  loader cannot be shipped as a file: it lives in PARAM, which is Samsung's firmware holding each
-  tablet's own data, so the installer builds it on the tablet from the tablet's own PARAM, and
-  checks it against the sha256 of this loader before writing it:
-  [t715/docs/GO-ARM64.md](t715/docs/GO-ARM64.md), section 1.
-- **The long route, for power users.** From the 32-bit system, with a computer and
-  the USB cable: read the tablet's own dumps, build the loader, rehearse it, build the kernel and
-  the image, and install in an order that keeps a way back at every step. The map is in
-  [t715/docs/GO-ARM64.md](t715/docs/GO-ARM64.md), section 2; each step links to the page that
-  tells it.
+- **The short route:** [omarchy-tab-s2-t810](https://github.com/BruninTech/omarchy-tab-s2-t810)'s installer checks the tablet's `PARAM` against `boot/golden/`, builds `kboot-t810-splash` on-device from the stock `PARAM`, and verifies its SHA-256 before writing (`PARAM` extent `7340032` bytes). See [t810/docs/GO-ARM64.md](t810/docs/GO-ARM64.md), section 1.
+- **The long route, for power users:** Dump your tablet's `sboot.bin` and `param.bin`, build `t810/loader/`, rehearse with `kboot_cases.py`, build the `t810/kernel/` tree, and install with a rescue path in place (`BOOT`/`RECOVERY`). See [t810/docs/GO-ARM64.md](t810/docs/GO-ARM64.md), section 2.
 
 ## What you must provide yourself
 
-Two files of **your own** tablet, which no script of this repository makes and which must never be
-committed or shared: they are Samsung's firmware, and the second also holds what S-Boot writes
-there. They go in `t715/loader/dumps/`: see "What you need" in [`t715/README.md`](t715/README.md).
+Two files from **your own** `SM-T810` (`T810XXS2DTK2`), which no script commits and which must never be committed or shared: `sboot.bin` and `param.bin`. Put them in `t810/loader/dumps/`: see "What you need" in [`t810/README.md`](t810/README.md).
 
 ## Before you touch a tablet
 
@@ -110,16 +87,14 @@ What can go wrong:
 
 - **A bad image in PARAM** can leave the tablet in its bootloader. Three ways back, and the first
   must be in place before the others are needed: the rescue in BOOT
-  ([t715/docs/RESCUE.md](t715/docs/RESCUE.md)), which puts the last loader known to work back by
-  itself; the loader's installer, which puts a stock PARAM back (`t715-arm64-install unloader`);
+  ([t810/docs/RESCUE.md](t810/docs/RESCUE.md)), which puts the last loader known to work back by
+  itself; the loader's installer, which puts a stock PARAM back (`t810-arm64-install unloader`);
   and a stock PARAM image flashed in download mode with Heimdall.
-- **The warranty bit.** As in omarchy-tab-s2, anything that runs here blows the tablet's Knox
+- **The warranty bit.** As in omarchy-tab-s2-t810, anything that runs here blows the tablet's Knox
   warranty bit for good.
-- **The kernels of omarchy-tab-s2 2.1.0 to 2.3.0 hold a root shell for bring-up.** Their built-in
-  initramfs answers `t715.usbshell=1` (which `t715/kernel/config/bootargs-bringup.dts` had) with a
-  root shell over telnet, with no password, on the USB cable. The daily arguments never had it.
-  It is gone from the kernels after 2.3.0, whose initramfs is omarchy-tab-s2's own, unchanged:
-  do not boot an older kernel with that argument on a cable to a computer that is not yours.
+- **Legacy bring-up root shell note.** Earlier upstream 2.1.0–2.3.0 `bootargs-bringup.dts` images
+  exposed `t715.usbshell=1`; daily arguments (`t810/kernel/config/bootargs-daily.dts`) never carry an
+  unauthenticated USB shell.
 - **Frequencies and voltages.** The Exynos 5433 has no safe generic table. On this tablet,
   mainline's OPP tables are below what its chip needs: by 25 mV on the A57 and 50 mV on the A53 at
   1200 MHz, by up to 75 mV lower down. Every chip has its own group. A driver that scales a clock
@@ -132,55 +107,41 @@ What can go wrong:
   GPU frequency tables: both clusters then stay at the bootloader's 1.2 GHz, on that chip's own
   voltages, and the GPU at 160 MHz. Slower, never under-volted. The study:
   [t715/docs/ASV-STUDY.md](t715/docs/ASV-STUDY.md).
-- **The partitions never to write**, in the words of omarchy-tab-s2: RADIO, CDMA-RADIO, EFS,
-  m9kefs1-3, BOOTLOADER, PARAM and BOTA. This port writes PARAM, where the loader's image lives,
-  and CACHE, where the kernel's two slots live. The rule about PARAM is the owner's own exception,
+- **The partitions never to write**, in the words of `omarchy-tab-s2`: EFS,
+  BOOTLOADER, PARAM and BOTA (Wi-Fi-only `SM-T810` has no RADIO, CDMA-RADIO, or m9kefs partitions). This port writes PARAM, where the loader's image lives,
+  and CACHE, where the kernel's two slots live (`T8K1`). The rule about PARAM is the upstream exception,
   decided on 2026-11-24: the exploit is the case it did not cover.
 
 ## How this fork goes beyond upstream
 
-bnuuyloader is a proof of concept for the Galaxy Note 4. This fork keeps its idea and its monitor
-call; the loader was written again for the Galaxy Tab S2's bootloader, then grown into a port for
-every day. On top of upstream's 24 files, the fork holds 124 of its own: 148 files in all, about
-44,000 lines, of which about 6,600 of documentation. (Counted on the fork's `main` with
-`git ls-tree -r` and `wc -l`, the pictures left out; documentation is the Markdown, with the
-generated configuration report of `t715/kernel/config/` left out.)
+[meowybnuuy/bnuuyloader](https://github.com/meowybnuuy/bnuuyloader) is a proof of concept for the Galaxy Note 4; [elkir0/bnuuyloader](https://github.com/elkir0/bnuuyloader) turned it into a daily port for the Galaxy Tab S2 8.0 LTE (`t715/`). This fork (`BruninTech/bnuuyloader-t810`) keeps `t715/` unmodified as reference and mirrors the complete bootloader + kernel stack under `t810/` for the **Galaxy Tab S2 9.7 Wi-Fi (`SM-T810` / `gts210wifi`)** against `T810XXS2DTK2`.
 
-| | Upstream, the Note 4 | This fork, the Tab S2 |
+| | Upstream, the Note 4 / `t715/` (`SM-T715`) | `t810/` (`SM-T810`) |
 |---|---|---|
-| Entry | a forged heap node; the large-heap split writes over a saved return address | the same principle, rebuilt for this S-Boot: a forged heap head and a false free block |
-| Finding the place in S-Boot | a byte signature, kept only with the Note 4's values | the same signature is in this S-Boot, once, with another heap base; the place was read in the code, with the tools in `t715/loader/scripts/` |
-| The forged JPEG block | calibrated once, shipped in `assets/` | calibrated against S-Boot's own decoder, run in an emulator |
-| After the monitor call | never returns to S-Boot | hands back to S-Boot whenever it can |
-| At EL2 | a stack, then C | exceptions caught, MMU and caches on, then C |
-| Storage | its own eMMC driver; an Android boot image | S-Boot's own reader; a raw kernel image and a device tree, hashed, in two slots of a partition |
-| After a failed boot | a halt | the tablet's own kernel at the next boots |
-| The other cores | "legacy SMC calls": they start in ARM32 and must be switched | an enable-method of the kernel's own: each core switches itself (the same monitor call) |
-| Screen | 1440 x 2560 | 1536 x 2048; same framebuffer base, same display registers |
-| Beyond the loader | | a boot screen, a rescue, nineteen kernel patches with the daily kernel's configuration, the tools, fifteen documents |
+| Bootloader & heap entry | Note 4 (`N910CXXS2DRI2`) -> `T715XXU2CRH1` forged heap head & free block | Rebuilt for `T810XXS2DTK2` `sboot.bin`: allocator `0x0204c7f0`, heap base `0x4601b000`, warm reset `0x0206008c`, storage reader `0x0206ba78` |
+| Finding the place in S-Boot | S-Boot signature in `scan_sboot.py` | Verified via `sboot_profile.py` (152,865 instructions) and `build_kboot.py --prod --verify` on `T810XXS2DTK2` |
+| Panel & Splash | `1440x2560` (Note 4) -> `1536x2048` (`T715` 8.0") | **`2048x1536`** landscape (`9.7"` `ANA38401` panel); `decode_and_draw` verified against `T810XXS2DTK2` |
+| Kernel & Hardware | `t715/` 19 patches (`CM36652`, Shannon LTE modem) | `t810/` 18 patches (`CS5032` ALS, Wi-Fi-only `WM1814` audio, 5870 mAh / 48-pt thermistor / 4350 mV, `stage1_tp.img` carry-overs, no modem) |
 
 ## Releases
 
-The releases of this fork are pre-releases of the Tab S2 port. The first is
-[0.9.0](https://github.com/elkir0/bnuuyloader/releases/tag/t715-0.9.0), the state of 2026-11-25;
-[CHANGELOG.md](CHANGELOG.md) has what each one holds. A release is the sources of everything above,
-at a state tried on the tablet. It holds nothing to flash: no PARAM image can be shared, and the
-arm64 image comes with the system brick, [omarchy-tab-s2](https://github.com/elkir0/omarchy-tab-s2).
+Upstream `t715-0.9.0` history from `elkir0/bnuuyloader` is preserved in [CHANGELOG.md](CHANGELOG.md), followed by the `SM-T810` port entries under `t810/`. No `PARAM` image is ever distributed; the arm64 rootfs lives in [BruninTech/omarchy-tab-s2-t810](https://github.com/BruninTech/omarchy-tab-s2-t810).
 
 ## Layout
 
 | Path | What | From |
 |---|---|---|
-| `build.py`, `compiler_util.py`, `payload_layout.py`, `sboot_util.py`, `requirements.txt`, `src/`, `assets/`, `bnuuy.gif` | the Note 4 loader | upstream |
-| `t715/README.md` | the Tab S2 loader: how it works, how to work with it | this fork |
-| `t715/loader/` | the loader's sources: `scripts/`, `stage2/`, `el1/`, `art/` (the owner's boot screen and its preview), and the ring reader `tools/seclog_dump/` | this fork |
-| `t715/rescue/` | the rescue: in omarchy-tab-s2's `main` since 2026-11-25; here as a patch for a clone at 1.0.5, with its instructions | this fork |
-| `t715/kernel/` | `patches/`: the nineteen kernel patches; `README.md`; `test-kernel/`: the first test kernel; `smp/`: the eight-core method as a patch series; `config/`: the daily kernel's configuration and build notes | this fork |
-| `t715/docs/` | `GO-ARM64.md`, `SPLASH.md`, `RESCUE.md`, `FINDINGS.md`, `PRODUCTION-LOADER.md`, `SMP-DESIGN.md`, `SMP-EXPERIMENT.md`, `SMP-MONITOR.md`, `CPUFREQ-THERMAL.md`, `KERNEL-CONFIG.md`, `ROADMAP.md`, `CPUIDLE.md`, `ENERGY-MODEL.md`, `USB-OTG.md`, `ASV-STUDY.md` | this fork |
-| `t715/tools/`, `t715/build-arm64.sh` | the installer, the kernel build | this fork |
-| the aarch64 Omarchy root image, the health check, their tests | in [omarchy-tab-s2's arm64/](https://github.com/elkir0/omarchy-tab-s2/tree/main/arm64) since 2026-11-25 (in `t715/rootfs/` here until then, release 0.9.0) | omarchy-tab-s2 |
-| `CHANGELOG.md` | what each release of the fork holds | this fork |
-| `CREDITS.md` | who did what, and the licences | this fork |
+| `build.py`, `compiler_util.py`, `payload_layout.py`, `sboot_util.py`, `requirements.txt`, `src/`, `assets/`, `bnuuy.gif` | the Note 4 loader | upstream (`bnuuy`) |
+| `t715/` | elkir0's Galaxy Tab S2 8.0 LTE (`SM-T715`) reference implementation (kept unmodified) | upstream (`elkir0`) |
+| `t810/README.md` | the `SM-T810` loader: how it works, how to build & test it | this fork |
+| `t810/loader/` | `SM-T810` loader sources (`scripts/`, `stage2/`, `el1/`, `art/`) configured for `T810XXS2DTK2` and `2048x1536` | this fork |
+| `t810/rescue/` | rescue patch for `omarchy-tab-s2-t810`'s `boot/` (`t810.paramrescue`) | this fork |
+| `t810/kernel/` | `patches/` (18 `SM-T810` patches on Linux 6.12.114), `README.md`, `test-kernel/`, `smp/`, `config/` | this fork |
+| `t810/docs/` | `PORTING-PLAN.md`, `FINDINGS.md`, `GO-ARM64.md`, `SPLASH.md`, `RESCUE.md`, `PRODUCTION-LOADER.md`, `SMP-*.md`, `CPUFREQ-THERMAL.md`, `KERNEL-CONFIG.md`, `ROADMAP.md`, `CPUIDLE.md`, `ENERGY-MODEL.md`, `USB-OTG.md`, `ASV-STUDY.md` | this fork |
+| `t810/tools/`, `t810/build-arm64.sh` | installer helpers and `SM-T810` kernel build script | this fork |
+| the aarch64 Omarchy root image, health check, tests | in [BruninTech/omarchy-tab-s2-t810](https://github.com/BruninTech/omarchy-tab-s2-t810/tree/main/arm64) | `omarchy-tab-s2-t810` |
+| `CHANGELOG.md` | release history (`SM-T810` port + upstream `t715` log) | this fork |
+| `CREDITS.md` | attributions, upstream changes, and licences | this fork |
 | `LICENSE` | MIT, Copyright (c) 2026 meowybnuuy | upstream |
 
 ## Upstream: bnuuyloader, by bnuuy
@@ -241,12 +202,14 @@ I am not interested in being a shill for AI, if you are looking to promote this 
   Note 4, and the monitor call that makes it possible.
 - **[UnsignedChad](https://github.com/UnsignedChad/CVE-2026-21155-SVE-2026-3546)**: the write-up
   and the proof of concept of CVE-2026-21155.
-- **The Linux kernel developers**: the kernel that the patches of `t715/kernel/` are made of.
+- **The Linux kernel developers**: the kernel that the patches of `t715/kernel/` and `t810/kernel/` are made of.
 - **[Omarchy](https://omarchy.org)** and **[omarchy-mobile](https://github.com/derekross/omarchy-mobile)**,
   by Derek Ross: the desktop the image is built from.
-- **[elkir0](https://github.com/elkir0)**: the port to the Galaxy Tab S2, and
-  [omarchy-tab-s2](https://github.com/elkir0/omarchy-tab-s2), the tablet's Linux port whose 64-bit
-  system this loader starts. Its 32-bit releases, 1.0.0 to 1.0.5, came first.
+- **[elkir0](https://github.com/elkir0)**: the port to the Galaxy Tab S2 (`SM-T715`), and
+  [omarchy-tab-s2](https://github.com/elkir0/omarchy-tab-s2), whose architecture, loader design, and
+  64-bit bring-up this `SM-T810` (`gts210wifi`) port adapts.
 
-The port to the Tab S2 was made with AI coding agents, as bnuuy discloses for upstream. What is
+Both upstream (`bnuuy`, `elkir0`) and this `SM-T810` port (`BruninTech`) were developed with AI
+coding agent assistance, with hardware addresses, register tables, panel timings, and binary offsets
+derived and verified against `T810XXS2DTK2`, LineageOS 18.1, `t810.pit`, and `stage1_tp.img`. What is
 taken from upstream, what is new, and the licence of every part: [CREDITS.md](CREDITS.md).

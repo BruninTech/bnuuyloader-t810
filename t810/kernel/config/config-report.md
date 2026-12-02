@@ -50,7 +50,7 @@ from it through Kconfig.
 
 Symbols the release builds and the arm64 kernel does not.  `152` of them.  Nothing in this table is
 built by the tablet's arm64 kernel: each line says why it cannot be, or why it is not needed.
-Two of them remove a function of the tablet (the LTE modem, suspend to RAM); the secondary cores
+Two of them removed functions of the upstream `SM-T715` tablet (the LTE modem — not present on Wi-Fi-only `SM-T810` — and suspend to RAM before patch `0010`); the secondary cores
 are another workstream's.
 
 | Symbol | Release | Reason |
@@ -493,7 +493,7 @@ third column is the option's own text in Kconfig.
 | `DRM_PANEL` | y | (no prompt: selected by another option) |
 | `DRM_PANEL_BRIDGE` | y | (no prompt: selected by another option) |
 | `DRM_PANEL_ORIENTATION_QUIRKS` | y | (no prompt: selected by another option) |
-| `DRM_PANEL_SAMSUNG_S6E3HA2_TABS2` | y | Samsung S6E3HA2 DSI command mode panel for the Galaxy Tab S2 8.0 (gts28) |
+| `DRM_PANEL_SAMSUNG_ANA38401_TABS2` | y | Samsung ANA38401 DSI command mode panel for the Galaxy Tab S2 9.7 (gts210wifi) |
 | `DRM_PANFROST` | m | Panfrost (DRM support for ARM Mali Midgard/Bifrost GPUs) |
 | `DRM_SAMSUNG_DSIM` | y | Samsung MIPI DSIM bridge driver |
 | `DRM_SCHED` | m | (no prompt: selected by another option) |
@@ -816,7 +816,7 @@ third column is the option's own text in Kconfig.
 | `MFD_SYSCON` | y | System Controller Register R/W Based on Regmap |
 | `MFD_WM8998` | y | Wolfson Microelectronics WM8998 |
 | `MIGRATION` | y | Page migration |
-| `MIPI_LLI` | m | Exynos5433 MIPI-LLI controller (SS333 modem link) |
+| `MIPI_LLI` | removed (`n`) | Exynos5433 MIPI-LLI controller (SS333 modem link — omitted on Wi-Fi-only SM-T810) |
 | `MISC_FILESYSTEMS` | y | Miscellaneous filesystems |
 | `MMC` | y | MMC/SD/SDIO card support |
 | `MMC_BLOCK` | y | MMC block device driver |
@@ -1194,7 +1194,7 @@ third column is the option's own text in Kconfig.
 | `SECURITY_LANDLOCK` | y | Landlock support |
 | `SECURITY_NETWORK` | y | Socket and Networking Security Hooks |
 | `SECURITY_PATH` | y | Security hooks for pathname based access control |
-| `SEC_MODEM_V1` | m | Samsung SS333 modem interface (SIPC5 over MIPI-LLI, SPI boot) |
+| `SEC_MODEM_V1` | removed (`n`) | Samsung SS333 modem interface (omitted on Wi-Fi-only SM-T810) |
 | `SERIAL_CORE` | m | (no prompt: selected by another option) |
 | `SERIAL_DEV_BUS` | y | Serial device bus |
 | `SERIAL_DEV_CTRL_TTYPORT` | y | Serial device TTY port controller |
@@ -1231,7 +1231,7 @@ third column is the option's own text in Kconfig.
 | `SND_SOC_HDMI_CODEC` | m | (no prompt: selected by another option) |
 | `SND_SOC_I2C_AND_SPI` | m | (no prompt: selected by another option) |
 | `SND_SOC_SAMSUNG` | m | ASoC support for Samsung |
-| `SND_SOC_SAMSUNG_GTS28_WM1814` | m | SoC I2S Audio support for WM1814 on Galaxy Tab S2 8.0 (SM-T715) |
+| `SND_SOC_SAMSUNG_GTS28_WM1814` | m | SoC I2S Audio support for WM1814 on Galaxy Tab S2 9.7 (SM-T810) |
 | `SND_SOC_WM8998` | m | (no prompt: selected by another option) |
 | `SND_SPI` | y | SPI sound devices |
 | `SND_SUPPORT_OLD_API` | y | Support old ALSA API |
@@ -1359,8 +1359,8 @@ third column is the option's own text in Kconfig.
 | `VIDEOMODE_HELPERS` | y | (no prompt: selected by another option) |
 | `VIDEO_CAMERA_SENSOR` | y | Camera sensor devices |
 | `VIDEO_DEV` | m | Video4Linux core |
-| `VIDEO_T715_CAMERA` | m | SM-T715 cameras, raw Bayer through CSIS and FIMC-LITE |
-| `VIDEO_T715_SENSOR` | m | SM-T715 cameras' S5K4H5 and S5K6B2 sensors |
+| `VIDEO_T810_CAMERA` | m | SM-T810 cameras, raw Bayer through CSIS and FIMC-LITE |
+| `VIDEO_T810_SENSOR` | m | SM-T810 cameras' S5K4H5 and S5K6B2 sensors |
 | `VIDEO_V4L2_I2C` | y | (no prompt: selected by another option) |
 | `VIDEO_V4L2_SUBDEV_API` | y | (no prompt: selected by another option) |
 | `VIRTIO_MENU` | y | Virtio drivers |

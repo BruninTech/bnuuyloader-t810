@@ -1,5 +1,8 @@
 # The boot screen: a picture in the forged logo
 
+> **SM-T810 (`gts210wifi` / `T810XXS2DTK2`) Port Note:** This document is ported from elkir0's upstream `SM-T715` (`t715/`) study on the shared Exynos 5433 SoC. Measurements dated Nov 2026 reflect upstream `SM-T715` hardware runs; physical first-boot validation on `SM-T810` (`gts210wifi`, Wi-Fi-only, no cellular modem) is pending.
+
+
 The first image the tablet shows at a power-on is drawn by S-Boot itself. It decodes `logo.jpg`
 from PARAM and draws it, a pixel at a time, before it starts any kernel. It is the only place
 where something can be shown before Omarchy's own splash, which comes 4.7 s after the kernel
@@ -154,7 +157,7 @@ ledger against a real ring dump, 6 of 6.
 
 ## 9. Making a logo of your own
 
-From `t715/loader/`, with the dumps in place and the block calibrated as [../README.md](../README.md),
+From `t810/loader/`, with the dumps in place and the block calibrated as [../README.md](../README.md),
 section 4 says. Any picture Pillow reads is converted to RGB, scaled to the panel's height and
 centred in the 1536 columns, on black. One that would then be wider than the panel (a landscape
 picture) is refused: give `--scale`, as a share of the panel's height.
@@ -170,7 +173,7 @@ venv/bin/python -I scripts/logo_art.py PICTURE --trap out/calibrated_block.json 
 venv/bin/python -I scripts/preview_logo.py out/logo.jpg out/preview.png
 ```
 
-The preview is the panel as S-Boot's logo leaves it, 1536 x 2048. With `--decoder sboot` the logo
+The preview is the panel as S-Boot's logo leaves it, 2048 x 1536. With `--decoder sboot` the logo
 is read by S-Boot's own decoder in the emulator, about two minutes: the truth, where Pillow is an
 approximation of it.
 
@@ -203,4 +206,4 @@ Then rehearse and install as for any loader ([../README.md](../README.md), secti
 tell the rescue about the new loader ([RESCUE.md](RESCUE.md)): a loader the rescue does not know is
 replaced at the next boot that reaches BOOT.
 
-To go back to the black logo: `t715-arm64-install loader out/kboot6.param`.
+To go back to the black logo: `t810-arm64-install loader out/kboot6.param`.

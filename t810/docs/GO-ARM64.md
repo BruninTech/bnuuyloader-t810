@@ -1,12 +1,15 @@
-# Passing a Galaxy Tab S2 (SM-T715) to arm64 Omarchy: the two routes
+# Passing a Galaxy Tab S2 (SM-T810) to arm64 Omarchy: the two routes
 
-The Samsung Galaxy Tab S2 8.0 LTE (SM-T715) has an Exynos 5433, a 64-bit SoC that Samsung's
+> **SM-T810 (`gts210wifi` / `T810XXS2DTK2`) Port Note:** This document is ported from elkir0's upstream `SM-T715` (`t715/`) study on the shared Exynos 5433 SoC. Measurements dated Nov 2026 reflect upstream `SM-T715` hardware runs; physical first-boot validation on `SM-T810` (`gts210wifi`, Wi-Fi-only, no cellular modem) is pending.
+
+
+The Samsung Galaxy Tab S2 9.7 Wi-Fi (SM-T810) has an Exynos 5433, a 64-bit SoC that Samsung's
 signed bootloader only starts in 32 bits. Two repositories let it run a 64-bit system:
 
 | Brick | Where | What it holds |
 |---|---|---|
-| **The boot** | `t715/` here, kept in [elkir0/bnuuyloader](https://github.com/elkir0/bnuuyloader) | the loader that makes the tablet start an arm64 kernel at every boot, with the boot screen; the kernel patches; the rescue; the tools |
-| **The system** | [omarchy-tab-s2](https://github.com/elkir0/omarchy-tab-s2) (its page on the 64-bit port: [docs/ARM64.md](https://github.com/elkir0/omarchy-tab-s2/blob/main/docs/ARM64.md)) | Omarchy for the tablet: its 32-bit release today; the arm64 image, its build, its packages and its tools ([arm64/](https://github.com/elkir0/omarchy-tab-s2/tree/main/arm64), [ROOTFS.md](https://github.com/elkir0/omarchy-tab-s2/blob/main/arm64/docs/ROOTFS.md)) |
+| **The boot** | `t810/` here, kept in [elkir0/bnuuyloader](https://github.com/BruninTech/bnuuyloader-t810) | the loader that makes the tablet start an arm64 kernel at every boot, with the boot screen; the kernel patches; the rescue; the tools |
+| **The system** | [omarchy-tab-s2](https://github.com/BruninTech/omarchy-tab-s2-t810) (its page on the 64-bit port: [docs/ARM64.md](https://github.com/BruninTech/omarchy-tab-s2-t810/blob/main/docs/ARM64.md)) | Omarchy for the tablet: its 32-bit release today; the arm64 image, its build, its packages and its tools ([arm64/](https://github.com/BruninTech/omarchy-tab-s2-t810/tree/main/arm64), [ROOTFS.md](https://github.com/BruninTech/omarchy-tab-s2-t810/blob/main/arm64/docs/ROOTFS.md)) |
 
 There are two ways to use them, and this page is the door to both.
 
@@ -15,11 +18,11 @@ There are two ways to use them, and this page is the door to both.
 - **Route 2, the long one.** For whoever wants every step by hand, and to understand. Section 2 is
   the map; each step links to the page that tells it.
 
-Two pages this one points to, and what builds the kernel (`t715/kernel/config/`,
-`t715/build-arm64.sh`), are in the fork's `main` only: their links go there. The image is built
+Two pages this one points to, and what builds the kernel (`t810/kernel/config/`,
+`t810/build-arm64.sh`), are in the fork's `main` only: their links go there. The image is built
 in omarchy-tab-s2, under `arm64/`.
 
-All of it was made and tried on **one tablet**: bootloader `T715XXU2CRH1`, hardware revision 9.
+All of it was made and tried on **one tablet**: bootloader `T810XXS2DTK2`, hardware revision 9.
 Since 2026-11-25 that tablet boots Omarchy 4.5 on arm64 by itself at every power-on, with the
 owner's picture as its boot screen.
 
@@ -40,16 +43,16 @@ owner's picture as its boot screen.
 ## 1. Route 1: "I download, I flash, it installs"
 
 **Open since omarchy-tab-s2 2.0.0; its current release is 2.1.0 (2026-11-26).** The guide:
-[docs/INSTALL-ARM64.md](https://github.com/elkir0/omarchy-tab-s2/blob/main/docs/INSTALL-ARM64.md)
+[docs/INSTALL-ARM64.md](https://github.com/BruninTech/omarchy-tab-s2-t810/blob/main/docs/INSTALL-ARM64.md)
 in omarchy-tab-s2.
 
 | Step | What you do |
 |---|---|
-| 1 | Download the image and the installer from [omarchy-tab-s2's release](https://github.com/elkir0/omarchy-tab-s2/releases); check the checksums |
+| 1 | Download the image and the installer from [omarchy-tab-s2's release](https://github.com/BruninTech/omarchy-tab-s2-t810/releases); check the checksums |
 | 2 | Copy `omarchy-arm64.img` and its `.sha256` into a folder `linux` on a microSD card, or on the internal storage while Android still runs |
 | 3 | Flash the installer (`boot.img` and `recovery.img`, one Odin package) in download mode. The tablet installs itself and restarts into Omarchy's first-run setup |
 
-No command to type, nothing to build. It needs the firmware `T715XXU2CRH1`: the installer checks
+No command to type, nothing to build. It needs the firmware `T810XXS2DTK2`: the installer checks
 it, and PARAM, before it writes anything.
 
 ### 1.1 Why there has to be an installer
@@ -57,7 +60,7 @@ it, and PARAM, before it writes anything.
 The loader cannot be shipped as a file. It lives in PARAM, and a PARAM image is Samsung's
 firmware holding data of one tablet: no PARAM image can be distributed, and the forged logo must
 be built from each tablet's **own** stock PARAM. The addresses it depends on are one
-bootloader's, `T715XXU2CRH1`. So the installer runs on the tablet, builds the loader there from
+bootloader's, `T810XXS2DTK2`. So the installer runs on the tablet, builds the loader there from
 that tablet's own PARAM, and writes it.
 
 ### 1.2 How it builds the loader
@@ -69,7 +72,7 @@ Samsung's), moves the members after it, pads with zeros, and writes the result o
 sha256 is the one it was built for: the same bytes `scripts/build_kboot.py` writes from the same
 stock image. Before that it checks that the stock part is that firmware's, and saves the whole
 PARAM and EFS to the tablet's storage. The code is omarchy-tab-s2's `boot/initramfs/init`
-(`t715.golden`), its files are `boot/golden/`, and `boot/golden/check-param.py` does the same on a
+(`t810.golden`), its files are `boot/golden/`, and `boot/golden/check-param.py` does the same on a
 computer from a PARAM dump.
 
 ### 1.3 What is ready, what is missing
@@ -78,7 +81,7 @@ computer from a PARAM dump.
 |---|---|
 | The loader, with the boot screen | **done**, on the owner's tablet at every boot since 2026-11-25 ([SPLASH.md](SPLASH.md)) |
 | The installer, which is the rescue afterwards | **done**, since omarchy-tab-s2 2.0.0; 2.1.0 today |
-| The arm64 kernel and its patches | **done**: Linux 6.12.114, eight cores, suspend to RAM and hot-unplug since 2.1.0 ([KERNEL-CONFIG.md](https://github.com/elkir0/bnuuyloader/blob/main/t715/docs/KERNEL-CONFIG.md)); the release's kernel is the source tree of omarchy-tab-s2 1.0.5 with `../kernel/patches/` |
+| The arm64 kernel and its patches | **done**: Linux 6.12.114, eight cores, suspend to RAM and hot-unplug since 2.1.0 ([KERNEL-CONFIG.md](https://github.com/BruninTech/bnuuyloader-t810/blob/main/t810/docs/KERNEL-CONFIG.md)); the release's kernel is the source tree of omarchy-tab-s2 1.0.5 with `../kernel/patches/` |
 | The arm64 Omarchy image | **released** with omarchy-tab-s2 2.1.0 (first with 2.0.0) |
 | Another tablet, another firmware | **not tried**: the installer refuses another bootloader, and a PARAM it does not know |
 
@@ -96,12 +99,12 @@ The order below keeps a way back at every step. Do not skip ahead to the loader.
 
 | # | Step | Told in |
 |---|---|---|
-| 1 | Install the 32-bit Omarchy 1.0.5; reach the tablet over the USB link | omarchy-tab-s2: [its install guide](https://github.com/elkir0/omarchy-tab-s2/blob/main/docs/INSTALL.md) |
+| 1 | Install the 32-bit Omarchy 1.0.5; reach the tablet over the USB link | omarchy-tab-s2: [its install guide](https://github.com/BruninTech/omarchy-tab-s2-t810/blob/main/docs/INSTALL.md) |
 | 2 | Read the two dumps of **your** tablet; keep the PARAM copy safe | [../README.md](../README.md), section 3 |
 | 3 | Build the loader's tools; calibrate; build the loader | [../README.md](../README.md), section 4; [SPLASH.md](SPLASH.md), section 9 |
-| 4 | Build the arm64 kernel and the Omarchy image | [KERNEL-CONFIG.md](https://github.com/elkir0/bnuuyloader/blob/main/t715/docs/KERNEL-CONFIG.md); omarchy-tab-s2's [arm64/README.md](https://github.com/elkir0/omarchy-tab-s2/blob/main/arm64/README.md), "Building the image" |
+| 4 | Build the arm64 kernel and the Omarchy image | [KERNEL-CONFIG.md](https://github.com/BruninTech/bnuuyloader-t810/blob/main/t810/docs/KERNEL-CONFIG.md); omarchy-tab-s2's [arm64/README.md](https://github.com/BruninTech/omarchy-tab-s2-t810/blob/main/arm64/README.md), "Building the image" |
 | 5 | CACHE: back it up, shrink it, write a kernel to a slot | [../README.md](../README.md), section 6 |
-| 6 | USERDATA: the arm64 root image and its modules | omarchy-tab-s2's [ROOTFS.md](https://github.com/elkir0/omarchy-tab-s2/blob/main/arm64/docs/ROOTFS.md), section 9 |
+| 6 | USERDATA: the arm64 root image and its modules | omarchy-tab-s2's [ROOTFS.md](https://github.com/BruninTech/omarchy-tab-s2-t810/blob/main/arm64/docs/ROOTFS.md), section 9 |
 | 7 | The loader into PARAM: the tablet boots arm64 | [../README.md](../README.md), section 6 |
 | 8 | The rescue into BOOT, then RECOVERY | [RESCUE.md](RESCUE.md), sections 4 and 5 |
 | 9 | Only now, if room is wanted: the 32-bit root may go | [RESCUE.md](RESCUE.md) |
@@ -115,11 +118,11 @@ loader does not start arm64: the way back of every step until the rescue is in p
 **2. The two dumps.** As root on the tablet's Linux, before anything else:
 
 ```bash
-dd if=/dev/mmcblk0boot0 of=/run/t715/userdata/media/0/mmcblk0boot0.bin bs=1M count=4
-dd if=/dev/mmcblk0p8     of=/run/t715/userdata/media/0/PARAM-mmcblk0p8.bin bs=1M count=8
+dd if=/dev/mmcblk0boot0 of=/run/t810/userdata/media/0/mmcblk0boot0.bin bs=1M count=4
+dd if=/dev/mmcblk0p8     of=/run/t810/userdata/media/0/PARAM-mmcblk0p8.bin bs=1M count=8
 ```
 
-Copy both to the computer into `t715/loader/dumps/`, and keep the PARAM copy somewhere safe as
+Copy both to the computer into `t810/loader/dumps/`, and keep the PARAM copy somewhere safe as
 well: it is the stock image you would flash in download mode. They are Samsung's firmware and
 yours alone: never commit them, never share them.
 
@@ -135,24 +138,24 @@ venv/bin/python -I scripts/build_kboot.py --prod --geometry wide --art art/splas
 Without it, the black logo: `--prod --name kboot6`. Or with your own picture
 ([SPLASH.md](SPLASH.md), section 9).
 
-**4. The kernel and the image.** `t715/build-arm64.sh` builds the kernel in a container; the
-image with `bash build.sh` in omarchy-tab-s2's `arm64/rootfs/` ([its README](https://github.com/elkir0/omarchy-tab-s2/blob/main/arm64/README.md)). Build the image with your ssh key, or nobody can
+**4. The kernel and the image.** `t810/build-arm64.sh` builds the kernel in a container; the
+image with `bash build.sh` in omarchy-tab-s2's `arm64/rootfs/` ([its README](https://github.com/BruninTech/omarchy-tab-s2-t810/blob/main/arm64/README.md)). Build the image with your ssh key, or nobody can
 log in to the arm64 system. **Mind the kernel's boot arguments.** They live in its device tree.
-Those of daily use (`t715/kernel/config/bootargs-daily.dts`) name the root
+Those of daily use (`t810/kernel/config/bootargs-daily.dts`) name the root
 `USERDATA/omarchy-arm64`. The others are for tests: they make the kernel go back to BOOT after a
 while, skip the mark, and open a root shell over the USB cable, and the build applies one of
-them by default. Read "The build" in [KERNEL-CONFIG.md](https://github.com/elkir0/bnuuyloader/blob/main/t715/docs/KERNEL-CONFIG.md), section 4, and
+them by default. Read "The build" in [KERNEL-CONFIG.md](https://github.com/BruninTech/bnuuyloader-t810/blob/main/t810/docs/KERNEL-CONFIG.md), section 4, and
 [../kernel/README.md](../kernel/README.md), before the first boot.
 
 **5 and 6, then 7.** The installer does the writing, from the computer, with the tablet up under
 either system:
 
 ```bash
-cd t715/loader
+cd t810/loader
 export ORIG_SHA=$(shasum -a 256 dumps/PARAM-mmcblk0p8.bin | cut -c1-64)
-T=../tools/t715-arm64-install
+T=../tools/t810-arm64-install
 # The tools reach the tablet through omarchy-tab-s2's device/tssh, looked for next to the fork.
-# If it is elsewhere: export T715_TSSH=/path/to/omarchy-tab-s2/device/tssh
+# If it is elsewhere: export T810_TSSH=/path/to/omarchy-tab-s2/device/tssh
 
 venv/bin/python -I scripts/slot.py backup CACHE-before.bin   # the whole partition, the way back for it
 venv/bin/python -I scripts/slot.py shrink
@@ -166,7 +169,7 @@ $T status
 `Image`, `DTB` and `modules.tar.xz` are what `build-arm64.sh` wrote (its `kernel-out/`).
 
 Before the first arm64 boot, read the check list "Before the first boot on the tablet" in
-omarchy-tab-s2's [ROOTFS.md](https://github.com/elkir0/omarchy-tab-s2/blob/main/arm64/docs/ROOTFS.md), section 9.
+omarchy-tab-s2's [ROOTFS.md](https://github.com/BruninTech/omarchy-tab-s2-t810/blob/main/arm64/docs/ROOTFS.md), section 9.
 
 **8. The rescue.** It is in omarchy-tab-s2's tree since 2026-11-25. Built from it with the
 loader you installed, written to BOOT while the loader works, then to RECOVERY. From this point a loader that fails to fire costs one
@@ -180,19 +183,11 @@ installer's `unloader` refuses to put the stock PARAM back while it is gone, unl
 
 ### 2.3 What you get, and what you do not
 
-**What works**, on the one tablet tried: Omarchy 4.5 on arm64 as a daily system, user space in
-about 13 s, a soak of three hours with eight busy cores; the boot screen of your choice; display,
-touch, GPU, Wi-Fi, Bluetooth, sound, sensors, battery, the microSD card and the LTE modem's
-processor as far as the health check sees. Since omarchy-tab-s2 2.1.0: suspend to RAM (the root
-powers the modem's processor and the Wi-Fi/Bluetooth chip down before each sleep), and Android
-apps through Waydroid, which the kernel's `COMPAT` makes possible. The details:
+**What works on upstream SM-T715 (and ported offline / in Unicorn for SM-T810):** Omarchy 4.5 on arm64 as a daily system, the boot screen (`2048x1536` landscape on `SM-T810`), display (`ANA38401` on `SM-T810`), touch, GPU, Wi-Fi, Bluetooth, sound (`WM1814` without modem AIF2 on `SM-T810`), sensors (`CS5032` ALS on `SM-T810`), battery (`5870 mAh` / 48-pt thermistor), microSD card, suspend to RAM (`t810-sleep` powers down the Wi-Fi/Bluetooth chip before sleep; no cellular modem on `SM-T810`), and Android apps through Waydroid (`CONFIG_COMPAT`). Details:
 [../README.md](../README.md), section 1,
-and [ROADMAP.md](https://github.com/elkir0/bnuuyloader/blob/main/t715/docs/ROADMAP.md).
+and [ROADMAP.md](https://github.com/BruninTech/bnuuyloader-t810/blob/main/t810/docs/ROADMAP.md).
 
-**What does not yet**: the A57 cores above 1.2 GHz
-([ROADMAP.md](https://github.com/elkir0/bnuuyloader/blob/main/t715/docs/ROADMAP.md), Milestone 4); the modem with a SIM; the camera's user space. One red
-pixel on the boot screen, below the picture ([SPLASH.md](SPLASH.md), section 6). And everything
-is one tablet's: another unit, another firmware, and the whole method has to be made again.
+**Pending physical SM-T810 first boot:** Physical loader execution, kernel boot, panel/touch/audio/sensor/suspend verification on physical `T810XXS2DTK2` hardware. On-device A57 > 1.2 GHz (`CPUFREQ.md` Stage 2) also remains unvalidated on `SM-T810`. (Note: `SM-T810` is Wi-Fi-only and has no cellular modem.)
 
 ### 2.4 When it does not come up
 

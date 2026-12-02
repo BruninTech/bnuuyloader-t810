@@ -40,8 +40,8 @@ Patches `0001` to `0003`, `0005`, `0006` and `0010` are for any Exynos 5433 star
 `0010` touches only `arch/arm64/kernel/`, with its entry in `arch/arm64/Kconfig` and its line in the
 Makefile: no board file, no driver. Like `0002`, it relies on this tablet's secure monitor: another
 device's monitor should be read first ([../docs/SMP-MONITOR.md](../docs/SMP-MONITOR.md)). Patches
-`0004`, `0007`, `0008` and `0009` change files that exist only in the tree of omarchy-tab-s2: the
-board file of this tablet and the modem driver it imports.
+`0004`, `0007`, and `0008` change board/DTS files that exist in `omarchy-tab-s2-t810`; upstream
+patch `0009` (`modem_v1`) is removed completely because `SM-T810` is Wi-Fi-only.
 
 The findings behind them are in [../docs/FINDINGS.md](../docs/FINDINGS.md), sections 13, 14, 17, 19
 and 23. The comments of `0010` cite the monitor's reading as `docs/arm64-monitor-smc.md` of the

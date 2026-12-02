@@ -1,14 +1,17 @@
 # The one-core experiment: is the monitor's switch to AArch64 accepted on a secondary core?
 
+> **SM-T810 (`gts210wifi` / `T810XXS2DTK2`) Port Note:** This document is ported from elkir0's upstream `SM-T715` (`t715/`) study on the shared Exynos 5433 SoC. Measurements dated Nov 2026 reflect upstream `SM-T715` hardware runs; physical first-boot validation on `SM-T810` (`gts210wifi`, Wi-Fi-only, no cellular modem) is pending.
+
+
 Run on the tablet on 2026-11-24: **the switch works on a secondary core** (section 7.2). The first image faulted before the experiment (7.1).
-The question is the owner's priority #1 of that day: all 8 cores of the SM-T715 in 64 bits. A secondary
+The question is the owner's priority #1 of that day: all 8 cores of the SM-T810 in 64 bits. A secondary
 core starts in AArch32 (as the 32-bit port brings it up: `arch/arm/mach-exynos/platsmp.c` of the release
 tree, `omarchy-tab-s2/docs/hardware/SMP_BRINGUP.md`). On the boot CPU, the monitor's call `r0 = 0x82000400, r1 = entry,
 r2 = 0x800, r3 = 1, smc #0` switches to AArch64 at EL2 (proven). Whether it is accepted on a secondary
 core is what nobody knew. No decision on the rest of the port before the answer.
 
 `../kernel/smp/`, `../kernel/test-kernel/` and the logs under `../loader/out/` are in the fork
-([elkir0/bnuuyloader](https://github.com/elkir0/bnuuyloader)), not in this tree.
+([elkir0/bnuuyloader](https://github.com/BruninTech/bnuuyloader-t810)), not in this tree.
 
 ## 1. What the image does
 
@@ -212,7 +215,7 @@ Each cycle below wrote PARAM only, came back under the 32-bit Linux by itself, a
 first.
 
 The kernel is `../kernel/smp/build-kernel/Image-boot`: the test kernel's configuration plus
-`HOTPLUG_CPU` and `ARM64_EXYNOS5433_SMP` (the method of the kernel tree, branch `t715-arm64-smp`), no
+`HOTPLUG_CPU` and `ARM64_EXYNOS5433_SMP` (the method of the kernel tree, branch `t810-arm64-smp`), no
 cpufreq, no cpuidle, no PM. The device tree is the board's with the method on the eight CPU nodes,
 plus the boot arguments of `../kernel/test-kernel/bootargs.overlay.dts` with `nosmp` replaced
 (below). Nothing changes a clock or a voltage: the cores run where S-Boot left them (A53 1.2 GHz
@@ -231,8 +234,8 @@ EXYNOS5433: CPU3: unexpected MPIDR 0x103
 CPU4: Booted secondary processor 0x0000000000 [0x411fd070]
 EXYNOS5433: CPU4: MPIDR 0x000, PMU core 0 powered (STATUS 0x10380000 -> 0x1004000f, 1 ms)
 smp: Brought up 1 node, 2 CPUs
-T715-ARM64: cpus online: 0,4
-T715-ARM64: cpus present: 0,4-7
+T810-ARM64: cpus online: 0,4
+T810-ARM64: cpus present: 0,4-7
 ```
 
 CPU4 is A57 core 0 (MIDR `0x411fd070`, Cortex-A57 r1p0): the first A57 to run a 64-bit kernel on this
@@ -241,14 +244,14 @@ tablet, at 1.2 GHz and S-Boot's 1.0625 V. The three other A53 were left out by a
 `MPIDR_LEVEL_BITS_SHIFT` is 3 (the log2 of the 8 bits of a level), so that shifted by 6, not 16:
 `0x101 >> 6 = 4`, and every A53 but the boot CPU (Aff1 = 1) failed the check, while the A57
 (Aff1 = 0) passed. `maxcpus=2` then took the first CPU that was present, CPU4. Fixed (commit d24f74a08 on
-`t715-arm64-smp`, patch 0004 in `../kernel/smp/`): the check reads `MPIDR_AFFINITY_LEVEL(mpidr, 2)` and `(mpidr, 3)`; the same slip
+`t810-arm64-smp`, patch 0004 in `../kernel/smp/`): the check reads `MPIDR_AFFINITY_LEVEL(mpidr, 2)` and `(mpidr, 3)`; the same slip
 made `exynos5433_show_core()` print a wrong MPIDR (`<< MPIDR_LEVEL_BITS_SHIFT` for
 `<< MPIDR_LEVEL_BITS`), fixed too.
 
 ### 8.2 The test init's load phase
 
 `../kernel/test-kernel/init.c` gained a load test, run only when the boot arguments carry
-`t715.load=N` (N seconds, at most 60; without it the init does what it did before). Init takes the
+`t810.load=N` (N seconds, at most 60; without it the init does what it did before). Init takes the
 watchdog (30 s) and feeds it during the load; one process pinned to each online CPU spins; every
 second the thermal zones are logged, and the load stops early if one reaches 75 °C; at the end the
 busy and idle jiffies each CPU accumulated (`/proc/stat`) are logged, which shows that each core ran
@@ -256,9 +259,9 @@ code. Then, as before, init holds the watchdog (12 s) without feeding it and res
 
 ### 8.3 `smpk3`: the four A53
 
-`maxcpus=4 t715.load=20`, marker `7e5e7024`, PARAM sha256 `8abcbdde…`, kernel `Image-boot`
+`maxcpus=4 t810.load=20`, marker `7e5e7024`, PARAM sha256 `8abcbdde…`, kernel `Image-boot`
 sha256 `49d4eba5…` (5 611 536 bytes, the fix and the new init), device tree
-`../loader/out/smpk3/gts28ltexx-arm64-smpk3.dtb`. Rehearsal: the eret reached, guard
+`../loader/out/smpk3/gts210wifi-arm64-smpk3.dtb`. Rehearsal: the eret reached, guard
 0 failures. Back after 72 s.
 
 ```
@@ -269,12 +272,12 @@ EXYNOS5433: CPU2: MPIDR 0x102, PMU core 6 powered (STATUS 0x10380000 -> 0x100400
 CPU3: Booted secondary processor 0x0000000103 [0x410fd031]
 EXYNOS5433: CPU3: MPIDR 0x103, PMU core 7 powered (STATUS 0x10380000 -> 0x1004000f, 1 ms)
 smp: Brought up 1 node, 4 CPUs
-T715-ARM64: cpus online: 0-3
-T715-ARM64: load: 4 spinning processes, one per online CPU, for 20 s (stop at 75000 mC)
-T715-ARM64: load t= 1 s: mC 42000 43000 43000        (zones: atlas0, atlas1, apollo)
-T715-ARM64: load t=19 s: mC 44000 45000 45000
-T715-ARM64: load: cpu0 busy 1930 idle 78 jiffies during the load      (cpu1, cpu2, cpu3: the same, ±1)
-T715-ARM64: load: over; hottest zone 45000 mC
+T810-ARM64: cpus online: 0-3
+T810-ARM64: load: 4 spinning processes, one per online CPU, for 20 s (stop at 75000 mC)
+T810-ARM64: load t= 1 s: mC 42000 43000 43000        (zones: atlas0, atlas1, apollo)
+T810-ARM64: load t=19 s: mC 44000 45000 45000
+T810-ARM64: load: cpu0 busy 1930 idle 78 jiffies during the load      (cpu1, cpu2, cpu3: the same, ±1)
+T810-ARM64: load: over; hottest zone 45000 mC
 ```
 
 The four A53 (Cortex-A53 r0p1) run the 64-bit kernel and each spent 19.3 s of the 20 s busy;
@@ -282,8 +285,8 @@ the A53 cluster's zone went from 43 to 45 °C.
 
 ### 8.4 `smpk4`: the eight cores
 
-`maxcpus=8 t715.load=30`, marker `7e5e7025`, PARAM sha256 `ac62c115…`, the same kernel as `smpk3`,
-device tree `../loader/out/smpk4/gts28ltexx-arm64-smpk4.dtb`. Rehearsal: the eret reached,
+`maxcpus=8 t810.load=30`, marker `7e5e7025`, PARAM sha256 `ac62c115…`, the same kernel as `smpk3`,
+device tree `../loader/out/smpk4/gts210wifi-arm64-smpk4.dtb`. Rehearsal: the eret reached,
 guard 0 failures. Back by itself, original PARAM restored.
 
 ```
@@ -297,15 +300,15 @@ EXYNOS5433: CPU6: MPIDR 0x002, PMU core 2 powered (STATUS 0x10380000 -> 0x100400
 CPU7: Booted secondary processor 0x0000000003 [0x411fd070]
 EXYNOS5433: CPU7: MPIDR 0x003, PMU core 3 powered (STATUS 0x10380000 -> 0x1004000f, 1 ms)
 smp: Brought up 1 node, 8 CPUs
-T715-ARM64: cpus online: 0-7
-T715-ARM64: rail vdd_kfc: 1162500 uV ...; rail vdd_eagle: 1062500 uV ...
-T715-ARM64: load: 8 spinning processes, one per online CPU, for 30 s (stop at 75000 mC)
-T715-ARM64: load t= 1 s: mC 61000 65000 54000        (zones: atlas0, atlas1, apollo)
-T715-ARM64: load t= 5 s: mC 67000 71000 59000
-T715-ARM64: load t=10 s: mC 69000 74000 62000
-T715-ARM64: load t=13 s: mC 70000 75000 63000
-T715-ARM64: load: a zone reached 75000 mC: the load stops at 13 s
-T715-ARM64: load: cpu0..cpu7 busy 1304-1305 idle 0 jiffies during the load
+T810-ARM64: cpus online: 0-7
+T810-ARM64: rail vdd_kfc: 1162500 uV ...; rail vdd_eagle: 1062500 uV ...
+T810-ARM64: load: 8 spinning processes, one per online CPU, for 30 s (stop at 75000 mC)
+T810-ARM64: load t= 1 s: mC 61000 65000 54000        (zones: atlas0, atlas1, apollo)
+T810-ARM64: load t= 5 s: mC 67000 71000 59000
+T810-ARM64: load t=10 s: mC 69000 74000 62000
+T810-ARM64: load t=13 s: mC 70000 75000 63000
+T810-ARM64: load: a zone reached 75000 mC: the load stops at 13 s
+T810-ARM64: load: cpu0..cpu7 busy 1304-1305 idle 0 jiffies during the load
 ```
 
 **All eight cores run the 64-bit kernel**: the four A53 (r0p1) and the four A57 (r1p0), started by

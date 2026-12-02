@@ -1,4 +1,7 @@
-# CPU idle without PSCI on the SM-T715 (arm64)
+# CPU idle without PSCI on the SM-T810 (arm64)
+
+> **SM-T810 (`gts210wifi` / `T810XXS2DTK2`) Port Note:** This document is ported from elkir0's upstream `SM-T715` (`t715/`) study on the shared Exynos 5433 SoC. Measurements dated Nov 2026 reflect upstream `SM-T715` hardware runs; physical first-boot validation on `SM-T810` (`gts210wifi`, Wi-Fi-only, no cellular modem) is pending.
+
 
 State of 2026-11-27. The 64-bit kernel of omarchy-tab-s2 2.1.x had no cpuidle at all: no
 `CONFIG_CPU_IDLE`, and no `/sys/devices/system/cpu/cpuidle`. Every idle core sat in WFI, still
@@ -73,7 +76,7 @@ On the reference tablet, 2026-11-27:
 - **`drivers/cpuidle/cpuidle-exynos5433.c`** (`CONFIG_ARM64_EXYNOS5433_CPUIDLE`, which selects
   `CPU_IDLE_MULTIPLE_DRIVERS`) registers three drivers. The patch carrying the driver, `c2wake`,
   the hot-plug race fix and the context-tracking fix is
-  `t715/kernel/patches/0011-arm64-exynos5433-cpuidle-C2-per-core-without-PSCI.patch`:
+  `t810/kernel/patches/0011-arm64-exynos5433-cpuidle-C2-per-core-without-PSCI.patch`:
 
   | CPUs | States | C2 target residency |
   |---|---|---|
@@ -87,9 +90,9 @@ On the reference tablet, 2026-11-27:
   - The governor is menu.
 - **Off at boot in the driver, on in the daily arguments.** Without
   `cpuidle_exynos5433.enable=1` on the command line the driver registers nothing. The daily
-  kernel arguments (`t715/kernel/config/bootargs-daily.dts`) now carry it, with
-  `smp_exynos5433.hotplug=1` (the A57 hot-unplug that the image's `t715-keys` uses while the
-  screen is dark; the image's udev rule `60-t715-big-cores.rules` makes the online files
+  kernel arguments (`t810/kernel/config/bootargs-daily.dts`) now carry it, with
+  `smp_exynos5433.hotplug=1` (the A57 hot-unplug that the image's `t810-keys` uses while the
+  screen is dark; the image's udev rule `60-t810-big-cores.rules` makes the online files
   writable for the session user) and `workqueue.power_efficient=1`. By hand,
   `echo 1 > /sys/module/cpuidle_exynos5433/parameters/enable` registers it at `late_initcall`.
   A kernel whose C2 misbehaves therefore still boots.
@@ -177,5 +180,4 @@ entered C2 more often: about 48,000 entries per 130 s, against about 40,000.
   system now does (`smp_exynos5433.hotplug=1`). Stock's C2-1 (the cluster down from idle, with a
   four-core rendezvous) stays unstudied.
 - **CPU0.** WFI only. Its C2 would go through the monitor's cold init, and is not studied.
-- **Where the rest of the 2.3 W goes.** Panel and backlight, the GPU, the modem's processor, the
-  Wi-Fi.
+- **Where the rest of the 2.3 W goes.** Panel and backlight, the GPU, the Wi-Fi (upstream `SM-T715` also drew idle power for its cellular modem).

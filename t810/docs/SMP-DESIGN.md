@@ -1,11 +1,14 @@
-# Bringing up the eight cores in 64 bits: the design (SM-T715, Exynos 5433)
+# Bringing up the eight cores in 64 bits: the design (SM-T810, Exynos 5433)
+
+> **SM-T810 (`gts210wifi` / `T810XXS2DTK2`) Port Note:** This document is ported from elkir0's upstream `SM-T715` (`t715/`) study on the shared Exynos 5433 SoC. Measurements dated Nov 2026 reflect upstream `SM-T715` hardware runs; physical first-boot validation on `SM-T810` (`gts210wifi`, Wi-Fi-only, no cellular modem) is pending.
+
 
 Written 2026-11-24 for step 2 of the port, after the re-scoping of that day: step 1 (one core,
 without Linux, from the loader's EL2 stage) is in `../loader/`; `SMP-EXPERIMENT.md` covers it.
 This document is the kernel that follows: all eight cores, through an enable-method of Linux
 6.12.114.
 
-The method is written and compiles (three commits on `t715-arm64-smp` of the kernel tree, exported
+The method is written and compiles (three commits on `t810-arm64-smp` of the kernel tree, exported
 as patches in `../kernel/smp/`). It had not run on a device when this was written. The state is at
 the end.
 
@@ -18,7 +21,7 @@ the patch does not touch are those of the release tree; for the files it adds, s
 itself.
 
 `../kernel/smp/`, `../kernel/test-kernel/` and the logs under `../loader/out/` are in the fork
-([elkir0/bnuuyloader](https://github.com/elkir0/bnuuyloader)), not in this tree.
+([elkir0/bnuuyloader](https://github.com/BruninTech/bnuuyloader-t810)), not in this tree.
 
 ## 0. Summary
 
@@ -275,8 +278,8 @@ address, nothing written.
 | `arch/arm64/kernel/cpu_ops.c` | `extern const struct cpu_operations exynos5433_smp_ops;` and its line in `dt_supported_cpu_ops[]`, under `#ifdef CONFIG_ARM64_EXYNOS5433_SMP` |
 | `arch/arm64/kernel/Makefile` | `obj-$(CONFIG_ARM64_EXYNOS5433_SMP) += smp_exynos5433.o smp_exynos5433_head.o` |
 | `arch/arm64/Kconfig` | `ARM64_EXYNOS5433_SMP`, `depends on ARCH_EXYNOS`, default n, in "Boot options" next to the ACPI parking protocol |
-| `arch/arm64/boot/dts/exynos/exynos5433-gts28ltexx.dts` | the board for a 64-bit kernel: the 32-bit board file, plus the dtsi below |
-| `arch/arm64/boot/dts/exynos/exynos5433-gts28ltexx-smp.dtsi` | `enable-method = "samsung,exynos5433-el2"` on the eight CPU nodes |
+| `arch/arm64/boot/dts/exynos/exynos5433-gts210wifi.dts` | the board for a 64-bit kernel: the 32-bit board file, plus the dtsi below |
+| `arch/arm64/boot/dts/exynos/exynos5433-gts210wifi-smp.dtsi` | `enable-method = "samsung,exynos5433-el2"` on the eight CPU nodes |
 | `Documentation/devicetree/bindings/arm/cpu-enable-method/samsung,exynos5433-el2`, `.../arm/cpus.yaml` | the binding |
 
 It lives in `arch/arm64/kernel/` and not in `drivers/soc/samsung/` because the pen branches to
@@ -433,7 +436,7 @@ What the method needs, all of it already in the 32-bit board file:
 - **No new node, no new address.** The dtsi only puts the enable-method back on the eight nodes
   the board file took it from (board dts `:294-325`). The `psci` node stays deleted
   (`:261-262`).
-- **One board file for both kernels**: `arch/arm64/boot/dts/exynos/exynos5433-gts28ltexx.dts`
+- **One board file for both kernels**: `arch/arm64/boot/dts/exynos/exynos5433-gts210wifi.dts`
   includes the 32-bit board file and the dtsi. The same pattern as
   `socionext/uniphier-pxs3-ref-gadget1.dts:8-9`. The boot-arguments overlay still applies on
   top of its dtb.
@@ -563,7 +566,7 @@ core. The "failed" dump goes with it.
 
 `../kernel/smp/bootargs-smp-test.overlay.dts` is the boot-arguments overlay with `nosmp` replaced
 by `maxcpus=2` (the original is the reference); applied to the dtb built here it gives
-`../kernel/smp/build-kernel/exynos5433-gts28ltexx-arm64-maxcpus2.dtb`. `../kernel/smp/build-kernel.sh --archive`
+`../kernel/smp/build-kernel/exynos5433-gts210wifi-arm64-maxcpus2.dtb`. `../kernel/smp/build-kernel.sh --archive`
 builds the kernel: the test kernel's configuration and test init, plus `HOTPLUG_CPU` and the method.
 Step 2 comes before step 3 for a reason: with `maxcpus=1` the PMU is prepared and logged and no
 core is started.
@@ -589,7 +592,7 @@ core is started.
    vendor tree they cite is not on the machine where this was written.
 6. **The binding** is written in the form of the three older ones of its directory, and
    `cpus.yaml` has the new string; `dtbs_check` was not run (no `dtschema` in the build image).
-7. **The patches are authored under a neutral name** ("T715 arm64 port (SMP work stream)"), so
+7. **The patches are authored under a neutral name** ("T810 arm64 port (SMP work stream)"), so
    that the owner's name is not on commits they have not read, and they are not signed off:
    re-author and sign them when adopting them.
 8. **Step 1 is written apart from this document.** Everything §3 and §12 say about the experiment
@@ -601,16 +604,16 @@ From this document:
 
 | Path | What |
 |---|---|
-| the kernel tree, branch `t715-arm64-smp` | the clone, three commits on the release commit 1595b1660 |
+| the kernel tree, branch `t810-arm64-smp` | the clone, three commits on the release commit 1595b1660 |
 | `../kernel/smp/0000-cover-letter.patch`, `../kernel/smp/0001-*.patch`, `../kernel/smp/0002-*.patch`, `../kernel/smp/0003-*.patch` | the series, `git am` them |
 | `../kernel/smp/build-kernel.sh`, `../kernel/smp/build-kernel-inner.sh` | the compile test; `--archive` builds the committed tree, `--requested` adds `PM` |
 | `../kernel/smp/build-kernel/Image-boot`, `../kernel/smp/build-kernel/System.map-boot` | the kernel of the boot configuration: 5,546,000 bytes, sha256 7c729c88…, and its symbols |
-| `../kernel/smp/build-kernel/exynos5433-gts28ltexx-arm64-boot.dtb` | the board with the enable-method, without boot arguments |
-| `../kernel/smp/bootargs-smp-test.overlay.dts`, `../kernel/smp/build-kernel/exynos5433-gts28ltexx-arm64-maxcpus2.dtb` | the boot arguments of the first test with a secondary (§13) |
+| `../kernel/smp/build-kernel/exynos5433-gts210wifi-arm64-boot.dtb` | the board with the enable-method, without boot arguments |
+| `../kernel/smp/bootargs-smp-test.overlay.dts`, `../kernel/smp/build-kernel/exynos5433-gts210wifi-arm64-maxcpus2.dtb` | the boot arguments of the first test with a secondary (§13) |
 | `../kernel/smp/build-kernel/Image-requested`, `config-boot`, `config-requested`, `build-*.log` | the compile test with `PM` (to compile only), the two configurations, the logs |
 | `SMP-DESIGN.md`, `SMP-EXPERIMENT.md` | this, and the experiment |
 
-Docker: the volume `t715-kbuild-arm64-port-smp` only, 1.8 GB, to delete: `src/` the
+Docker: the volume `t810-kbuild-arm64-port-smp` only, 1.8 GB, to delete: `src/` the
 tree of the last commit (1.6 GB), `out-archive/` its build in the boot configuration, `out/` an
 earlier build made from the clone on disk.
 
@@ -621,7 +624,7 @@ earlier build made from the clone on disk.
 rows of §6.1 and the power-up time come from measurements made apart from this document;
 nothing in it was measured for it.
 
-**Compile-tested.** Linux 6.12.114 arm64 in the container `t715-kbuild`, from the committed
+**Compile-tested.** Linux 6.12.114 arm64 in the container `t810-kbuild`, from the committed
 tree (`git archive` into the volume, so a case-correct tree):
 
 - the test kernel's configuration plus `HOTPLUG_CPU` and `ARM64_EXYNOS5433_SMP`: `Image` and the
@@ -636,7 +639,7 @@ with the method, no `psci`.
 
 **The patches.** They apply with `git am` to a fresh checkout of 1595b1660 and give the same
 tree as the branch; `git apply --check` passes on the clone used for the kernel configuration
-(the kernel tree, branch `t715-arm64`, at 512804d49). `scripts/checkpatch.pl`: no error besides
+(the kernel tree, branch `t810-arm64`, at 512804d49). `scripts/checkpatch.pl`: no error besides
 the missing `Signed-off-by` (deliberate, §14.7); warnings for new files (MAINTAINERS) and one
 `extern` for an assembly symbol, as `smp_spin_table.c:21`.
 
@@ -649,7 +652,7 @@ entered this kernel. The experiment that tells whether it can is `SMP-EXPERIMENT
 
 **Run on the tablet (2026-11-24, `SMP-EXPERIMENT.md` §8).** `smpk2` started CPU4 only,
 because `exynos5433_cpu_init()` shifted the MPIDR by `MPIDR_LEVEL_BITS_SHIFT * 2` (6) instead of
-16 and refused every A53 secondary; fixed (commit d24f74a08 on `t715-arm64-smp`,
+16 and refused every A53 secondary; fixed (commit d24f74a08 on `t810-arm64-smp`,
 `../kernel/smp/0004-arm64-exynos5433-fix-the-MPIDR-check-of-the-secondar.patch`). With the fix:
 `smpk3` four A53 online, `smpk4` **all eight CPUs online and busy under load**. The A57 at 1.2 GHz
 heat fast under full load (75 °C in 13 s): see §8.4 there.

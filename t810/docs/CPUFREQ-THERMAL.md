@@ -1,5 +1,8 @@
 # CPU frequency scaling and cooling on the arm64 kernel (stage 1)
 
+> **SM-T810 (`gts210wifi` / `T810XXS2DTK2`) Port Note:** This document is ported from elkir0's upstream `SM-T715` (`t715/`) study on the shared Exynos 5433 SoC. Measurements dated Nov 2026 reflect upstream `SM-T715` hardware runs; physical first-boot validation on `SM-T810` (`gts210wifi`, Wi-Fi-only, no cellular modem) is pending.
+
+
 Written 2026-11-24, after `smpk4` showed the four A57 at 1.2 GHz reaching 75 °C in 13 s of full load
 on a kernel that could not slow a core down (`SMP-EXPERIMENT.md` §8.4).
 
@@ -18,8 +21,8 @@ From the arm64 DTB of the kernel tree (the board of patch 0003, built from the r
 
 | | |
 |---|---|
-| A53 table (`opp-table-t715-a53`, all eight CPUs of the cluster) | 400 875 · 500 912.5 · 600 937.5 · 800 1000 · 900 1025 · 1000 1087.5 · 1100 1125 · **1200 1162.5** (suspend) MHz · mV |
-| A57 table (`opp-table-t715-a57`) | 800 987.5 · 900 1012.5 · 1000 1012.5 · 1100 1037.5 · **1200 1062.5** (suspend) · 1300 1125 · 1400 1150 · 1500 1175 MHz · mV |
+| A53 table (`opp-table-t810-a53`, all eight CPUs of the cluster) | 400 875 · 500 912.5 · 600 937.5 · 800 1000 · 900 1025 · 1000 1087.5 · 1100 1125 · **1200 1162.5** (suspend) MHz · mV |
+| A57 table (`opp-table-t810-a57`) | 800 987.5 · 900 1012.5 · 1000 1012.5 · 1100 1037.5 · **1200 1062.5** (suspend) · 1300 1125 · 1400 1150 · 1500 1175 MHz · mV |
 | `cpu-supply` | on cpu0 (BUCK3, `vdd_kfc`, 875-1162.5 mV) and cpu4 (BUCK2, `vdd_eagle`, 987.5-1175 mV) |
 | atlas0, atlas1 passive trips | 81 °C: A57 states 0-3 (down to 1.2 GHz); 95 °C: A57 3-6 (0.9 GHz), A53 0-2 (1.0 GHz); 100 °C: A57 6-7 (0.8 GHz), A53 2-7 (0.4 GHz) |
 | apollo passive trips | 81 °C: A53 0-2, A57 3-6; 86 °C: A53 2-7, A57 6-7 |
@@ -39,7 +42,7 @@ moves, the rail does not) does not apply: both supplies are there, and the steps
 no PM. Patch 0005 (`../kernel/smp/`) silences a warning of the arm64 topology code that has no
 architected timer frequency to work with on this boot path (§5).
 
-The test init (`../kernel/test-kernel/init.c`, `t715.cpufreq=1`), after the readouts:
+The test init (`../kernel/test-kernel/init.c`, `t810.cpufreq=1`), after the readouts:
 1. **Stage 1 cap**: `scaling_max_freq` = 1.2 GHz on both policies, read back (waiting for the QoS work
    item), before any governor but `userspace` runs. Nothing above 1.2 GHz is ever used.
 2. **Steps**, each cluster at three levels, low to high: the clock as the clock driver reads it
@@ -115,7 +118,7 @@ the first policy registered. `freq_inv_set_max_ratio()` takes `arch_timer_get_ra
 of the activity monitors' frequency invariance; on this boot path the generic counter does not run
 (`CNTFRQ` = 0, the reason for the MCT patch), so the reference is 0 and it warned. These cores have no
 AMU, so nothing was lost; cpufreq's own invariance applies. Patch 0005 (commit 5712afc8c on
-`t715-arm64-smp`) returns quietly when the reference is 0 and keeps the warning for a maximum of 0.
+`t810-arm64-smp`) returns quietly when the reference is 0 and keeps the warning for a maximum of 0.
 `cpuf3` has no warning.
 
 ## 6. What the daily arm64 system should take

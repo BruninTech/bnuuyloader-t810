@@ -1,19 +1,30 @@
 # Changelog
 
-Releases of the fork: the port of [bnuuyloader](https://github.com/meowybnuuy/bnuuyloader), by
-bnuuy, to the Samsung Galaxy Tab S2 8.0 LTE (SM-T715). A release holds the sources, at a state
-tried on the tablet. It holds nothing to flash: no PARAM image can be shared (it is Samsung's
-firmware and one tablet's data), and the arm64 image comes with the system brick,
-[omarchy-tab-s2](https://github.com/elkir0/omarchy-tab-s2).
+Releases and port log for [`BruninTech/bnuuyloader-t810`](https://github.com/BruninTech/bnuuyloader-t810), porting [elkir0/bnuuyloader](https://github.com/elkir0/bnuuyloader)'s Samsung Galaxy Tab S2 8.0 LTE (`SM-T715`) work — itself built on [meowybnuuy/bnuuyloader](https://github.com/meowybnuuy/bnuuyloader) — to the **Samsung Galaxy Tab S2 9.7 Exynos Wi-Fi (`SM-T810` / `gts210wifi`)**. A release holds the sources; no proprietary `PARAM` or `sboot.bin` image is shipped, and the arm64 rootfs lives in [BruninTech/omarchy-tab-s2-t810](https://github.com/BruninTech/omarchy-tab-s2-t810).
 
-## Unreleased
+## SM-T810 (`gts210wifi` / `T810XXS2DTK2`) Port
+
+- **Loader (`t810/loader/`):** Adapted heap entry, storage reader (`0x0206ba78`), warm reset (`0x0206008c`), `2048x1536` landscape splash rotation/geometry (`0x23E68CD8`), `T8K1`/`T8KR` CACHE slot magic, and `7 MiB` PARAM extent inside `8 MiB` `mmcblk0p8` to stock `T810XXS2DTK2`.
+  - **Build & emulator verified:** `build_kboot.py --prod --verify` (`kboot-t810.param`, `kboot-t810-splash.param`), `27/27` `kboot_cases.py` Unicorn scenarios, `decode_and_draw` splash verification, and `sboot_profile.py` (152,865 instructions).
+  - **Pending hardware test:** Physical first boot on the target `SM-T810` unit.
+- **Linux 6.12 kernel (`t810/kernel/`):** Ported 18-patch series from `t715/kernel/` with `SM-T810` hardware verified from `T810XXS2DTK2`, `t810.pit`, LineageOS 18.1, and `stage1_tp.img`:
+  - `gts210wifi` (`SM-T810` rev06) device tree + `ANA38401` 9.7" `2048x1536` panel driver.
+  - `CS5032` ambient light sensor driver (`0017`, lux math verified under Unicorn) replacing `CM36652`.
+  - Wi-Fi-only `WM1814` audio routing (`0015`, `0018` headphone jack detection patch rebased cleanly with `patch --dry-run`) without cellular AIF2 baseband links.
+  - Dropped cellular Shannon modem patches (`0009-misc-modem_v1*`) and LTE references; adapted `gts210wifi_daily_defconfig`.
+  - **Pending hardware test:** Full kernel compile + on-device boot/runtime bring-up on `SM-T810`.
+- **Rescue & Tools (`t810/rescue/`, `t810/tools/`, `t810/build-arm64.sh`):** Ported `t810.paramrescue` patch, `t810-arm64-install`, and Linux x86_64 Docker build compatibility.
+
+---
+
+## Upstream SM-T715 History (`t715/`, by `elkir0`)
+
+The entries below preserve `elkir0/bnuuyloader`'s `SM-T715` (`t715/`) history prior to this `SM-T810` port:
 
 - **The Omarchy image went to the system brick.** `t715/rootfs/`, the health check
-  (`t715/tools/t715-arm64-health`), its tests (`t715/tests/`) and `ROOTFS-AARCH64.md` are in
-  [omarchy-tab-s2](https://github.com/elkir0/omarchy-tab-s2), under [arm64/](https://github.com/elkir0/omarchy-tab-s2/tree/main/arm64), where they are kept up to date (since this
-  release: omarchy-mobile's head with the modem's interface, dictation rebuilt for the tablet's
-  ARMv8.0 CPU, a first-run onboarding with the AI apps). This fork keeps the boot: the loader,
-  the kernel, the rescue, the installer, the findings. The guide's links follow.
+  (`t715/tools/t715-arm64-health`), its tests (`t715/tests/`) and `ROOTFS-AARCH64.md` moved to
+  [omarchy-tab-s2](https://github.com/elkir0/omarchy-tab-s2), under `arm64/`. This fork keeps the boot: the loader,
+  the kernel, the rescue, the installer, the findings.
 - **The short route is open: omarchy-tab-s2 2.0.0.** Its installer, flashed once to BOOT and
   RECOVERY, does on the tablet what route 2 does from a computer: it copies the arm64 image into
   USERDATA, writes the kernel's slot to CACHE, and builds this fork's loader `kboot7-cas3` from the

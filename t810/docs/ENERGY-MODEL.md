@@ -1,10 +1,13 @@
-# The energy model and EAS on the SM-T715 (arm64)
+# The energy model and EAS on the SM-T810 (arm64)
+
+> **SM-T810 (`gts210wifi` / `T810XXS2DTK2`) Port Note:** This document is ported from elkir0's upstream `SM-T715` (`t715/`) study on the shared Exynos 5433 SoC. Measurements dated Nov 2026 reflect upstream `SM-T715` hardware runs; physical first-boot validation on `SM-T810` (`gts210wifi`, Wi-Fi-only, no cellular modem) is pending.
+
 
 State of 2026-11-27. The 64-bit kernel had CPU capacities but no energy model, so energy-aware
 scheduling (EAS) was off. This note says what was added, how the model's coefficients were
 measured on the reference tablet on 2026-11-27, what EAS saves under a UI-like load, and what
 none of this shows. The device tree side is patch
-`t715/kernel/patches/0012-arm64-dts-exynos-gts28ltexx-the-energy-model-for-EAS.patch`.
+`t810/kernel/patches/0012-arm64-dts-exynos-gts210wifi-the-energy-model-for-EAS.patch`.
 
 ## 1. The measurement method
 
@@ -29,9 +32,9 @@ phases is only good to about ±50 mW, and the conclusions use the mean of three 
 
 **After.**
 
-- `CONFIG_ENERGY_MODEL=y` (`t715/kernel/config/config-arm64.local`).
+- `CONFIG_ENERGY_MODEL=y` (`t810/kernel/config/config-arm64.local`).
 - Each CPU node gets `dynamic-power-coefficient`: 177 for the A53s, 648 for the A57s. The kernel
-  side is in `arch/arm64/boot/dts/exynos/exynos5433-gts28ltexx-eas.dtsi`, included by the arm64
+  side is in `arch/arm64/boot/dts/exynos/exynos5433-gts210wifi-eas.dtsi`, included by the arm64
   board DTS (patch 0012, above).
 - cpufreq-dt registers one perf domain per cluster: `/sys/kernel/debug/energy_model/cpu0` and
   `cpu4`, with 8 and 5 perf states. `sched_energy_aware` reads 1.
@@ -130,7 +133,7 @@ Ten rounds of about 5.5 min each, 55 min in all. Each round:
 
 1. 2 min of the UI-like load of section 5;
 2. eight busy cores (four `xz -6` runs on each, no affinity);
-3. the A57 cluster offline and back ten times, 0.5 s apart, as `t715-keys` does at each screen-off
+3. the A57 cluster offline and back ten times, 0.5 s apart, as `t810-keys` does at each screen-off
    and wake;
 4. 1 min idle with the A57s offline;
 5. 2 min idle.
@@ -147,7 +150,7 @@ Ten rounds of about 5.5 min each, 55 min in all. Each round:
 | Battery | 28 % to 32 %, charging |
 
 After the soak, three suspends through the system's own path (`systemctl suspend` on the cable:
-`t715-sleep-prepare` takes the radios down and arms nothing, so the kernel stops short of
+`t810-sleep-prepare` takes the radios down and arms nothing, so the kernel stops short of
 `SMC_CMD_SLEEP`). All three passed (`suspend_stats` success 3, fail 0). The seven secondaries went
 down and came back each time with no warning, and the Wi-Fi was connected again after each. A
 reboot then came up with no warning and no failed unit.

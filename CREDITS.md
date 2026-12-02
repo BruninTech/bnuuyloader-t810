@@ -6,16 +6,17 @@
 |---|---|---|
 | **meowybnuuy**, "bnuuy" | bnuuyloader: the idea of using the boot logo vulnerability to run ARM64 on an Exynos 5433, the loader for the Galaxy Note 4 (SM-N910C), and the monitor call that makes it possible. | https://github.com/meowybnuuy/bnuuyloader, MIT |
 | **UnsignedChad** | The vulnerability: CVE-2026-21155 (SVE-2026-3546), its write-up and proof of concept. | https://github.com/UnsignedChad/CVE-2026-21155-SVE-2026-3546 |
-| **elkir0** | The port to the Galaxy Tab S2 8.0 LTE (SM-T715), the picture of its boot screen (`t715/loader/art/`), and the tablet's 32-bit Linux port that it builds on. | https://github.com/elkir0/omarchy-tab-s2, GPL-2.0-or-later |
-| **The Linux kernel developers** | The kernel code that the patches of `t715/kernel/` are made of. | Their SPDX headers: GPL-2.0-only |
+| **elkir0** | The complete Galaxy Tab S2 8.0 LTE (`SM-T715`) loader port (`t715/`), the boot screen (`art/`), the rescue, kernel patch series, and `omarchy-tab-s2`. | https://github.com/elkir0/bnuuyloader, https://github.com/elkir0/omarchy-tab-s2, MIT / GPL-2.0-or-later |
+| **BruninTech** | Port of elkir0's `t715/` loader, splash geometry, kernel patch series, and tooling to the Galaxy Tab S2 9.7 Exynos Wi-Fi (`SM-T810` / `gts210wifi` / `T810XXS2DTK2`) under `t810/` (`stage1_tp.img` Linux carry-overs included). | https://github.com/BruninTech/bnuuyloader-t810, https://github.com/BruninTech/omarchy-tab-s2-t810, MIT / GPL-2.0-or-later |
+| **The Linux kernel developers** | The kernel code that the patches of `t715/kernel/` and `t810/kernel/` are made of. | Their SPDX headers: GPL-2.0-only |
 
 The arm64 Omarchy image, built from [Omarchy](https://github.com/basecamp/omarchy) and
 [omarchy-mobile](https://github.com/derekross/omarchy-mobile) (MIT and GPL-3.0-or-later parts,
-Copyright (c) 2026 Derek Ross), with patches for Hyprgraphics (BSD-3-Clause), is in
-[omarchy-tab-s2](https://github.com/elkir0/omarchy-tab-s2) under `arm64/` since 2026-11-25; the
-fork's release 0.9.0 carried a first copy of it in `t715/rootfs/`.
+Copyright (c) 2026 Derek Ross), with Arch Linux ARM aarch64 packages, is in
+[omarchy-tab-s2-t810](https://github.com/BruninTech/omarchy-tab-s2-t810) under `arm64/` (ported from
+[elkir0/omarchy-tab-s2](https://github.com/elkir0/omarchy-tab-s2)).
 
-The port is not affiliated with bnuuy, with Samsung, or with Omarchy.
+The port is not affiliated with bnuuy, elkir0, Samsung, or Omarchy.
 
 ## What the port takes from upstream
 
@@ -58,18 +59,17 @@ repository are under four licences; a file's SPDX line wins.
 | Files | Licence |
 |---|---|
 | Upstream's: the root files, `src/`, `assets/` | MIT, Copyright (c) 2026 meowybnuuy |
-| The port's own sources: `t715/loader/scripts/`, `t715/loader/stage2/`, `t715/loader/el1/`, `t715/loader/art/` (the picture of the boot screen and its preview), `t715/tools/t715-arm64-install`, and the documents `t715/README.md`, `t715/docs/FINDINGS.md`, `t715/docs/PRODUCTION-LOADER.md`, `t715/docs/SPLASH.md`, `t715/docs/RESCUE.md`, `t715/docs/GO-ARM64.md`, `CREDITS.md` | MIT, Copyright (c) 2026 elkir0; those derived from upstream carry their notice too |
-| `t715/rescue/`: the patch to omarchy-tab-s2's `boot/`, and its page | GPL-2.0-or-later, as omarchy-tab-s2, the tree it is made for |
-| `t715/kernel/patches/` and the kernel files under `t715/kernel/` | GPL-2.0-only, as the kernel: the SPDX headers of the files they change |
-| `t715/loader/tools/seclog_dump/seclog_dump.c` | GPL-2.0 |
-| Everything else under `t715/` in the fork: `t715/kernel/` build scripts and configuration, `t715/build-arm64.sh`, and the other documents of `t715/docs/` | GPL-2.0-or-later, as omarchy-tab-s2, unless a file says otherwise |
+| The port's own sources: `t715/` (Copyright (c) 2026 elkir0) and `t810/` (`loader/scripts/`, `loader/stage2/`, `loader/el1/`, `loader/art/`, `tools/t810-arm64-install`, `t810/README.md`, `t810/docs/{FINDINGS,PORTING-PLAN,PRODUCTION-LOADER,SPLASH,RESCUE,GO-ARM64}.md`, `CREDITS.md`) | MIT, Copyright (c) 2026 elkir0 / BruninTech (those derived from upstream carry their notice too) |
+| `t715/rescue/`, `t810/rescue/`: the patch to `omarchy-tab-s2` / `omarchy-tab-s2-t810` `boot/`, and its page | GPL-2.0-or-later |
+| `t715/kernel/patches/`, `t810/kernel/patches/` and the kernel files under `t715/kernel/`, `t810/kernel/` | GPL-2.0-only, as the kernel: the SPDX headers of the files they change |
+| `t715/loader/tools/seclog_dump/seclog_dump.c`, `t810/loader/tools/seclog_dump/seclog_dump.c` | GPL-2.0 |
+| Everything else under `t715/` and `t810/`: build scripts and configuration, `build-arm64.sh`, and the other documents of `t715/docs/` and `t810/docs/` | GPL-2.0-or-later, unless a file says otherwise |
 
 No Samsung firmware, blob or dump is in this repository.
 
 ## AI assistance
 
-bnuuy discloses their use in the README. The port to the Tab S2 was made with AI coding agents as
-well; its kernel patches carry their co-author lines.
+bnuuy discloses their use in the README, and elkir0 discloses AI coding agent assistance for `t715/` (kernel patches carry co-author lines). Likewise, this `SM-T810` port (`t810/`, `omarchy-tab-s2-t810`, documentation) was developed with AI coding agent assistance, with all SM-T810 binary offsets, device tree properties, and hardware values derived from local `T810XXS2DTK2`, `t810.pit`, LineageOS 18.1, and `stage1_tp.img` reference dumps.
 
 The picture of the boot screen, `t715/loader/art/splash-bnuuy-and-me.png`, is the one the owner
 gave for it. The file they provided carried Google's content credentials, which say it was created

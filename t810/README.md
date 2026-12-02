@@ -5,7 +5,7 @@ The loader is a chain that starts an AArch64 Linux kernel on a Galaxy Tab S2 9.7
 enters through the boot logo of the PARAM partition, by CVE-2026-21155. It then runs ARM32 code
 inside S-Boot, asks S-Boot's monitor for AArch64 at EL2, and enters the kernel at EL1.
 
-It is ported from [elkir0/bnuuyloader](https://github.com/elkir0/bnuuyloader) (which adapted
+It is ported from [elkir0/bnuuyloader](https://github.com/BruninTech/bnuuyloader-t810) (which adapted
 [bnuuyloader](https://github.com/meowybnuuy/bnuuyloader), MIT). Credits are in
 [CREDITS.md](../CREDITS.md).
 
@@ -53,12 +53,12 @@ boots to S-Boot's own kernel.
 | **A bad slot is skipped.** If no slot is valid, the loader hands back: S-Boot boots BOOT, where the rescue is ([docs/RESCUE.md](docs/RESCUE.md)), or the 32-bit system where it is still kept. | `KBOOT: no valid kernel in CACHE: S-Boot's kernel boots` |
 | **Updates never touch the newer slot.** The other one is written, read back and hashed; it wins by its generation. | `scripts/slot.py write`, `../tools/t810-arm64-install kernel` |
 | **The ledger** (2.3) gives the tablet back to BOOT's system after an attempt that never came up. | `KBOOT: try`, looked for before anything is read |
-| **The watchdog.** Armed by the ARM32 code before the slots are read, and masked again on every way back to S-Boot. Armed again before EL1. In the daily kernel the kernel's own watchdog core keeps it alive for 120 s at most (`watchdog.handle_boot_enabled=1`, `watchdog.open_timeout=120`), and the system's `t715-watchdog-keeper` feeds it from then on; in a test image the kernel never feeds it (`watchdog.handle_boot_enabled=0`). A kernel that hangs is reset. | `stage2/stage2.c` (`watchdog_arm`); [../kernel/README.md](kernel/README.md) |
+| **The watchdog.** Armed by the ARM32 code before the slots are read, and masked again on every way back to S-Boot. Armed again before EL1. In the daily kernel the kernel's own watchdog core keeps it alive for 120 s at most (`watchdog.handle_boot_enabled=1`, `watchdog.open_timeout=120`), and the system's `t810-watchdog-keeper` feeds it from then on; in a test image the kernel never feeds it (`watchdog.handle_boot_enabled=0`). A kernel that hangs is reset. | `stage2/stage2.c` (`watchdog_arm`); [../kernel/README.md](kernel/README.md) |
 
 ### 2.3 The ledger
 
 The loader writes `KBOOT: try` into S-Boot's RAM log ring before it touches anything risky. Once the
-arm64 system runs, its `t715-kboot-mark` service writes `KBOOT: up` there.
+arm64 system runs, its `t810-kboot-mark` service writes `KBOOT: up` there.
 
 A boot tries the arm64 kernel only if **neither of the two boots before it** holds a `KBOOT: try`
 that, later in that same boot, has neither a `KBOOT: up` nor one of the loader's own hand-back
@@ -79,14 +79,14 @@ its way back (a detour BOOT, RECOVERY, BOOT that repeated). The rule of two boot
 
 | Need | What |
 |---|---|
-| Host | macOS on Apple silicon, as for omarchy-tab-s2. The paths of LLVM below are Homebrew's. |
-| C compiler | Apple's `clang`, for `--target=arm-none-eabi` and `--target=aarch64-none-elf` |
-| Linker and binutils | LLVM 22 and `lld` 22 from Homebrew: `/opt/homebrew/opt/llvm@22/bin` (`llvm-objcopy`, `llvm-nm`, `llvm-objdump`) and `/opt/homebrew/opt/lld@22/bin/ld.lld` |
-| Python **3.12 or later** | one script has an f-string that nests quotes of the same kind. Tested with 3.15.0, `unicorn` 2.1.4, `capstone` 5.0.9, `Pillow` 13.0.0 and `numpy` 2.5.5 (`requirements.txt`) |
-| Your own dumps | the S-Boot of your tablet and its stock PARAM (below) |
-| On the tablet | a running Linux you can reach over ssh: the 32-bit system of omarchy-tab-s2 (`device/tssh`) to start with, then the arm64 system. The tools work with the tablet under either |
+| Host | Linux (x86_64 or arm64) or macOS on Apple silicon. |
+| C compiler | `clang` (LLVM/Clang with `--target=arm-none-eabi` and `--target=aarch64-none-elf`) |
+| Linker and binutils | `lld` / LLVM binutils (`llvm-objcopy`, `llvm-nm`, `llvm-objdump`, `ld.lld`) |
+| Python **3.12 or later** | Tested with `unicorn` 2.1.4, `capstone` 5.0.9, `Pillow` and `numpy` (`requirements.txt`) |
+| Your own dumps | the S-Boot of your `SM-T810` (`T810XXS2DTK2`) and its stock `PARAM` (below) |
+| On the tablet | a running Linux you can reach over ssh (`device/tssh`). The tools work with either the 32-bit or arm64 rootfs |
 | The ring reader | the kernel module `tools/seclog_dump/`, built against the kernel that runs on the tablet (`make -C <that kernel's build directory> M=$PWD/tools/seclog_dump`), to read S-Boot's log after a test |
-| An arm64 kernel | built from the kernel tree of omarchy-tab-s2 with `../kernel/patches/` ([../kernel/README.md](kernel/README.md)) |
+| An arm64 kernel | built from the kernel tree of `omarchy-tab-s2-t810` with `../kernel/patches/` ([../kernel/README.md](kernel/README.md)) |
 
 **The two dumps.** Put them in `dumps/`, which no script writes and which must never be committed or
 shared: they are Samsung's firmware, and the PARAM dump also holds what S-Boot writes there.
@@ -99,13 +99,13 @@ shared: they are Samsung's firmware, and the PARAM dump also holds what S-Boot w
 Read them from your own tablet's Linux, before anything else, and keep the PARAM copy safe: it is
 the way back. No script of this directory makes them.
 
-**Versions.** The addresses and the calibrated block depend on one bootloader, `T715XXU2CRH1`.
+**Versions.** The addresses and the calibrated block depend on one bootloader, `T810XXS2DTK2`.
 Another firmware needs the whole method again, not just other numbers: every address that is
 specific to it is listed in [docs/FINDINGS.md](docs/FINDINGS.md), section 2.
 
 ## 4. Building
 
-All commands run from this directory (`t715/loader/`). The two dumps go in `dumps/` first.
+All commands run from this directory (`t810/loader/`). The two dumps go in `dumps/` first.
 
 ```
 mkdir -p dumps out
@@ -259,13 +259,13 @@ narrows the risk; it does not remove it.
 
 ## 6. Installing for the daily boot
 
-`../tools/t715-arm64-install` works from the computer, over `device/tssh` of omarchy-tab-s2 (set
-`T715_TSSH` if it is not where section 3 says), with the tablet running either system. The whole
+`../tools/t810-arm64-install` works from the computer, over `device/tssh` of omarchy-tab-s2 (set
+`T810_TSSH` if it is not where section 3 says), with the tablet running either system. The whole
 order, from the 32-bit system to arm64, is in [docs/GO-ARM64.md](docs/GO-ARM64.md), section 2.
 
 ```
 export ORIG_SHA=$(shasum -a 256 dumps/PARAM-mmcblk0p8.bin | cut -c1-64)
-T=../tools/t715-arm64-install
+T=../tools/t810-arm64-install
 
 venv/bin/python -I scripts/slot.py backup CACHE-before.bin   # the whole partition, read back and verified
 venv/bin/python -I scripts/slot.py shrink                     # its ext4 to 64 MiB; the rest is raw
@@ -286,12 +286,12 @@ rescue goes by the same bytes ([docs/RESCUE.md](docs/RESCUE.md)).
 | `slot.py backup FILE` | reads the whole CACHE partition and checks it was read whole. Do it first: it is the way back for the partition |
 | `slot.py shrink` | shrinks CACHE's ext4 to 64 MiB, with `e2fsck` and `resize2fs`. Android keeps a `/cache`; nothing else of it is used |
 | `slot.py show` | what the two slots hold |
-| `t715-arm64-install kernel IMAGE DTB` | builds a slot from the kernel and its tree, and writes the slot that is not the newest (slot B when both are empty), with a generation one more; read back and hashed |
+| `t810-arm64-install kernel IMAGE DTB` | builds a slot from the kernel and its tree, and writes the slot that is not the newest (slot B when both are empty), with a generation one more; read back and hashed |
 | `slot.py write A GEN IMAGE DTB` | the same, to the slot you name |
 | `slot.py erase A` | a slot's header zeroed: the slot counts as never written |
-| `t715-arm64-install loader PARAM_IMAGE` | writes the loader to PARAM, read-write for the time of the write, then read-only again, and checks its SHA-256. Nothing is written unless PARAM holds the stock image or a loader built in `out/`, known by its first 7,340,032 bytes. From the next boot on, every boot runs the loader |
-| `t715-arm64-install unloader [--no-32bit-root-ok]` | the stock PARAM back, verified. The next boot is BOOT's. Refused while BOOT's 32-bit kernel would have no root behind it, unless the flag is given: give it when the rescue is in BOOT |
-| `t715-arm64-install status` | which system runs, what USERDATA holds, what PARAM holds (by its loader's part), what the slots hold |
+| `t810-arm64-install loader PARAM_IMAGE` | writes the loader to PARAM, read-write for the time of the write, then read-only again, and checks its SHA-256. Nothing is written unless PARAM holds the stock image or a loader built in `out/`, known by its first 7,340,032 bytes. From the next boot on, every boot runs the loader |
+| `t810-arm64-install unloader [--no-32bit-root-ok]` | the stock PARAM back, verified. The next boot is BOOT's. Refused while BOOT's 32-bit kernel would have no root behind it, unless the flag is given: give it when the rescue is in BOOT |
+| `t810-arm64-install status` | which system runs, what USERDATA holds, what PARAM holds (by its loader's part), what the slots hold |
 
 The order that keeps a way back at every step: back up CACHE; shrink it; write a slot; put the stock
 PARAM image aside; write the loader. From then on a bad kernel costs two boots, and `unloader` is
@@ -303,7 +303,7 @@ the way out for good. Then, with arm64 up, the rescue into BOOT and RECOVERY
 ## 7. The test cycle job
 
 ```
-ORIG_SHA=$(shasum -a 256 dumps/PARAM-mmcblk0p8.bin | cut -c1-64) T715_TSSH=/path/to/device/tssh \
+ORIG_SHA=$(shasum -a 256 dumps/PARAM-mmcblk0p8.bin | cut -c1-64) T810_TSSH=/path/to/device/tssh \
     bash scripts/cycle.sh PARAM_IMAGE LABEL
 ```
 
@@ -314,7 +314,7 @@ ORIG_SHA=$(shasum -a 256 dumps/PARAM-mmcblk0p8.bin | cut -c1-64) T715_TSSH=/path
 3. Reads PARAM's SHA-256 on the tablet.
 4. Writes the image, read-write for the time of the write, then sets the partition read-only again,
    and reads PARAM's SHA-256 again.
-5. Stops the two modem services and waits two seconds (section 11).
+5. Note on Wi-Fi-only `SM-T810`: no cellular modem or CP exists on `gts210wifi` (`T810XXS2DTK2` ships no CP archive), so there are no modem services to stop before rebooting.
 6. Reboots the tablet with `systemctl reboot`.
 7. Waits 150 s for the tablet to be back. If it is not, it says so, and waits up to 35 minutes.
 8. **Puts the stock PARAM back first**, and verifies its SHA-256.
@@ -329,7 +329,7 @@ ORIG_SHA=$(shasum -a 256 dumps/PARAM-mmcblk0p8.bin | cut -c1-64) T715_TSSH=/path
 | PARAM only. RECOVERY, BOOT and every other partition are never touched. | header |
 | Nothing is written unless the tablet answers, and PARAM holds the stock image or this very image. | before the write |
 | The image is verified after the write. If it is not, there is no reboot. | after the write |
-| The modem's services are stopped first, and their state is logged. | before the reboot |
+| No cellular CP exists on `SM-T810` (`gts210wifi` is Wi-Fi-only). | before the reboot |
 | The reboot is a `systemctl reboot`, never a key combination. | |
 | The stock image goes back first, "so that an unexpected restart cannot run the image a second time". | after the wait |
 | The partition is left read-only, as the 32-bit system keeps it. | after each write |
@@ -352,7 +352,7 @@ The stock PARAM is back before anything else can happen.
 **Recovery.** For exit 4 the job's own message says: "a forced restart is needed (Power + Volume
 Down about 10 s)". Four images needed it on 2026-11-24, before the self-resetting design: `ffree`,
 `smc1`, `smc1b` and `a64paint`. Each time the tablet came back under Linux. To put the stock PARAM
-back outside a complete cycle: boot the 32-bit system, then `t715-arm64-install unloader`. With
+back outside a complete cycle: boot the 32-bit system, then `t810-arm64-install unloader`. With
 the rescue in BOOT ([docs/RESCUE.md](docs/RESCUE.md)), a loader that does not fire is put back by
 the tablet itself. If the tablet will not boot: flash your stock PARAM in download mode, with
 Heimdall (`heimdall flash --PARAM PARAM-mmcblk0p8.bin`).
@@ -453,9 +453,9 @@ The 32-bit port of omarchy-tab-s2 has rules for this tablet. They are quoted her
 | Nothing may scale a frequency or a voltage outside the rules for this chip: its own tables, 1.2 GHz on the A53 and 1.5 GHz on the A57, cooling before any cap above 1.2 GHz, never mainline's generic tables. | The loader changes no clock and no voltage. A kernel that scales nothing runs safely on what S-Boot left: A53 at 1200 MHz, A57 at 1200 MHz. |
 | "Leave Linux with `systemctl reboot`, never the watchdog. A watchdog reset is a failure path, not a method." | The cycle job reboots that way. The loader's watchdog is armed so that a hang ends: it is a failure path, and nothing else. |
 | "Never touch the RTC." | Nothing in the loader writes it. |
-| "Never write RADIO, CDMA-RADIO, EFS, m9kefs1-3, BOOTLOADER, PARAM or BOTA." | This port writes PARAM, where the loader's image lives, and CACHE, where the slots live. It writes no other partition, and never BOOTLOADER. |
+| "Never write BOOTLOADER, EFS, PARAM or BOTA." | This port writes PARAM, where the loader's image lives, and CACHE, where the slots live. It writes no other partition, and never BOOTLOADER (note: `SM-T810` `t810.pit` has no RADIO/CDMA-RADIO/m9kefs modem partitions). |
 | "BOOT and RECOVERY only through `device/write-part.sh`." | The loader's tools write neither. The rescue's images go there through that script ([docs/RESCUE.md](docs/RESCUE.md)). |
-| "CP off before rebooting into any test": the modem's boot programs eFuses. | The cycle job stops the two modem services before the reboot and logs that they are inactive. |
+| "No cellular CP on SM-T810": the upstream `SM-T715` rule stopped modem services because Shannon CP boot programmed eFuses. | `SM-T810` (`gts210wifi`) is Wi-Fi-only and has no modem hardware or CP firmware. |
 | "Do not hold hardware keys down to force a restart." | From `sreset1` on, no test needed it. |
 | The voltages are one chip's: an image must not go to another unit unchanged. | The loader reads; it sets nothing. The calibrated block and the addresses are one bootloader's. |
 | Every test must leave a way back. | The hand-back, the ledger, the stock PARAM put back after each cycle. |
@@ -478,11 +478,11 @@ The study of this chip's tables is `docs/hardware/CPUFREQ.md` in omarchy-tab-s2.
 | `build_ffree.py --id` defaults to the clock. | `scripts/build_ffree.py` |
 | The rehearsal takes the newest ring dump that is not empty, and refuses an empty one given with `--ring`. | `scripts/kboot_cases.py` |
 | Two paths of the research tools do not run: `preflight.py` in `rehearse_el1` (an EL1 test image given with `--param`) uses a name of another function, and the `diag` mode of `sboot_calib.py` calls a function that no longer exists. The production loader's build and rehearsals go through neither. | `scripts/preflight.py`, `scripts/sboot_calib.py` |
-| The tools that talk to the tablet look for omarchy-tab-s2's `device/tssh` next to the fork. Set `T715_TSSH` if it is elsewhere. | `scripts/cycle.sh`, `scripts/slot.py`, `../tools/t715-arm64-install` |
+| The tools that talk to the tablet look for omarchy-tab-s2's `device/tssh` next to the fork. Set `T810_TSSH` if it is elsewhere. | `scripts/cycle.sh`, `scripts/slot.py`, `../tools/t810-arm64-install` |
 | The scan of upstream's signature in this S-Boot: the signature is there once, with a heap base of 0x24F00000 where the Note 4's is 0x24E00000. Upstream's `build.py` keeps only the Note 4's. | `scripts/scan_sboot.py`; [docs/FINDINGS.md](docs/FINDINGS.md), section 5 |
 | No script makes the two dumps. | section 3 |
 | **One red pixel on the boot screen.** The loader's ARM32 code writes 16 bytes at 0x67B00000 for S-Boot's later requests: row 1877 of the screen, pixel 512. The owner accepted it; it could be moved past the panel's last row (never built). | `scripts/split_source.py` (`go:`); [docs/SPLASH.md](docs/SPLASH.md), section 6 |
-| **S-Boot rewrites the end of PARAM** whenever it boots a kernel itself, a fallback boot included: what differs starts at 0x700009. A loader is named by PARAM's first 7,340,032 bytes; the whole partition's hash changes at each fallback boot. | `../tools/t715-arm64-install`; [docs/RESCUE.md](docs/RESCUE.md), section 3 |
+| **S-Boot rewrites the end of PARAM** whenever it boots a kernel itself, a fallback boot included: what differs starts at 0x700009. A loader is named by PARAM's first 7,340,032 bytes; the whole partition's hash changes at each fallback boot. | `../tools/t810-arm64-install`; [docs/RESCUE.md](docs/RESCUE.md), section 3 |
 | **RECOVERY cannot be tried by keys while a loader is in PARAM**: the loader runs in every S-Boot boot, a recovery one included, and hands back only as the ledger says. The rescue's RECOVERY image is therefore unproven. | `scripts/split_source.py`; [docs/RESCUE.md](docs/RESCUE.md), section 8 |
 | **The rescue knows only the loaders it was built with.** One it has not been told of is replaced at the next boot that reaches BOOT: a probe does not stay, and a new loader must be added to the image. | [docs/RESCUE.md](docs/RESCUE.md) |
 | There is no on-tablet switch to boot BOOT's system once. | section 6 |

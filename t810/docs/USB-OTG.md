@@ -1,8 +1,11 @@
-# USB host (OTG) on the SM-T715 (arm64)
+# USB host (OTG) on the SM-T810 (arm64)
 
-State of 2026-11-28. On the 64-bit kernel the micro-USB port of the SM-T715 was device only: the
+> **SM-T810 (`gts210wifi` / `T810XXS2DTK2`) Port Note:** This document is ported from elkir0's upstream `SM-T715` (`t715/`) study on the shared Exynos 5433 SoC. Measurements dated Nov 2026 reflect upstream `SM-T715` hardware runs; physical first-boot validation on `SM-T810` (`gts210wifi`, Wi-Fi-only, no cellular modem) is pending.
+
+
+State of 2026-11-28. On the 64-bit kernel the micro-USB port of the SM-T810 was device only: the
 USB cable's network link, nothing else. Since 2026-11-28 a micro-USB OTG adapter makes the port a
-host. Three patches, `t715/kernel/patches/0013` to `0015`, give a plugged device its three needs:
+host. Three patches, `t810/kernel/patches/0013` to `0015`, give a plugged device its three needs:
 data lines routed to the controller, 5 V on VBUS, and the dual-role controller in host mode. The
 32-bit port is unchanged: its board file keeps the port a device only. This note says what each
 piece does and why it was needed, the register sequence, the configuration, what was seen on the
@@ -31,8 +34,8 @@ dwc3 dual-role controller. Each was missing on the 64-bit kernel, and each patch
   downstream driver for this chip (an MSM8916 Samsung kernel carries the same chip and driver).
   The decisions are made in the charger's periodic work, under its lock; the extcon notifier only
   schedules that work.
-- **The controller's role (patch `0015`, arm64: dts: exynos: gts28ltexx).** A 64-bit-only dtsi,
-  `exynos5433-gts28ltexx-otg.dtsi`, sets `dr_mode = "otg"` and `extcon = <&muic>` on dwc3: an OTG
+- **The controller's role (patch `0015`, arm64: dts: exynos: gts210wifi).** A 64-bit-only dtsi,
+  `exynos5433-gts210wifi-otg.dtsi`, sets `dr_mode = "otg"` and `extcon = <&muic>` on dwc3: an OTG
   adapter (`EXTCON_USB_HOST`) makes the DRD controller a host through xHCI, anything else a
   device. The 32-bit board file keeps the port a device only. Stock (Android) ran it in dual role
   too.
@@ -53,7 +56,7 @@ choosing between modes 4 and 5 as before.
 
 ## 3. The configuration
 
-All of it is in `t715/kernel/config/config-arm64.local`, added on 2026-11-28 on top of the release
+All of it is in `t810/kernel/config/config-arm64.local`, added on 2026-11-28 on top of the release
 configuration:
 
 - `CONFIG_USB_DWC3_DUAL_ROLE=y`, and `CONFIG_USB_DWC3_GADGET=n` (a choice: dual role ends gadget);
@@ -63,7 +66,7 @@ configuration:
   (DJ, HID++) and Apple HID, usbnet with CDC Ethernet, CDC NCM and RNDIS host, AX88179 and
   RTL8152, USB audio, CDC ACM, USB serial (FTDI, CP210x, CH341, PL2303), UVC webcams.
 
-`t715/build-arm64.sh`'s configuration check now accepts a symbol the 32-bit release builds and
+`t810/build-arm64.sh`'s configuration check now accepts a symbol the 32-bit release builds and
 our own lines change on purpose (`CONFIG_X=n` included): `CONFIG_USB_DWC3_GADGET`, which
 `CONFIG_USB_DWC3_DUAL_ROLE` ends.
 
@@ -94,7 +97,7 @@ gadget again by itself when the cable goes back to device.
 
 ## 6. How to turn it off
 
-Drop the include of `exynos5433-gts28ltexx-otg.dtsi` from the arm64 board DTS: dwc3 is then a device
+Drop the include of `exynos5433-gts210wifi-otg.dtsi` from the arm64 board DTS: dwc3 is then a device
 only again, whatever the cable. The MUIC still reports an OTG adapter as `EXTCON_USB_HOST`, and the
 charger, which listens to the MUIC directly, still turns its boost on for it: a plugged device gets
 5 V, and nothing talks to it. To keep VBUS off as well, leave `0014` out too. With `0013` alone the
