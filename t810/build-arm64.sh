@@ -204,6 +204,11 @@ inner() {
     echo ">>> [arm64] view of the clone at $VIEW: $n paths taken from the commit"
     cd "$VIEW"
 
+    local -a CROSS_ARGS=()
+    if [ "$(uname -m)" != "aarch64" ]; then
+        CROSS_ARGS=(CROSS_COMPILE=aarch64-linux-gnu-)
+    fi
+
     # ---------------------------------------------------------------- configuration
     echo ">>> [arm64] configuration"
     # The two configurations are written beside /build/.config, which is replaced only when its
@@ -211,7 +216,7 @@ inner() {
     # depends on it (the release string included).
     # 1. what arm64 alone makes of the release configuration (the reference of the report)
     cp /work/config-release-arm32 /build/.config.plain
-    make -s ARCH=arm64 O=/build KCONFIG_CONFIG=/build/.config.plain olddefconfig > /work/config.log 2>&1
+    make -s ARCH=arm64 ${CROSS_ARGS[@]+"${CROSS_ARGS[@]}"} O=/build KCONFIG_CONFIG=/build/.config.plain olddefconfig > /work/config.log 2>&1
     # 2. the same with our lines
     cp /work/config-release-arm32 /build/.config.final
     apply_changes() {
@@ -238,7 +243,7 @@ inner() {
     }
     apply_changes /work/config-arm64.changes
     apply_changes /work/config-arm64.local
-    make -s ARCH=arm64 O=/build KCONFIG_CONFIG=/build/.config.final olddefconfig >> /work/config.log 2>&1
+    make -s ARCH=arm64 ${CROSS_ARGS[@]+"${CROSS_ARGS[@]}"} O=/build KCONFIG_CONFIG=/build/.config.final olddefconfig >> /work/config.log 2>&1
     python3 - /build/.config.final /build/.config.plain /work <<'PY'
 import re, sys
 
@@ -562,7 +567,7 @@ PY
 
     # ---------------------------------------------------------------- kernel
     echo ">>> [arm64] Image and modules (-j$jobs); the log is build.log"
-    if ! make -j"$jobs" ARCH=arm64 O=/build Image modules > /work/build.log 2>&1; then
+    if ! make -j"$jobs" ARCH=arm64 ${CROSS_ARGS[@]+"${CROSS_ARGS[@]}"} O=/build Image modules > /work/build.log 2>&1; then
         echo ">>> [arm64] FAILED: the errors, from build.log:" >&2
         grep -n -B3 -A4 -E 'error:|fatal error|undefined reference|No rule to make target|Stop\.|Error [0-9]|Killed|Permission denied|Read-only file system' /work/build.log | head -n 120 >&2 || true
         exit 1
@@ -571,14 +576,14 @@ PY
 
     echo ">>> [arm64] modules"
     rm -rf /build/modroot
-    make -s ARCH=arm64 O=/build INSTALL_MOD_PATH=/build/modroot modules_install > /work/modules-install.log 2>&1
+    make -s ARCH=arm64 ${CROSS_ARGS[@]+"${CROSS_ARGS[@]}"} O=/build INSTALL_MOD_PATH=/build/modroot modules_install > /work/modules-install.log 2>&1
     # sorted, owned by root, dated of the build identity: two builds give the same archive
     rm -f /build/modules.tar.xz
     tar -C /build/modroot --sort=name --owner=0 --group=0 --numeric-owner \
         --mtime="@$(date -u -d "$KBUILD_BUILD_TIMESTAMP" +%s)" -cJf /build/modules.tar.xz .
 
     echo ">>> [arm64] device tree"
-    make -s -j"$jobs" ARCH=arm64 O=/build scripts/dtc/ >> /work/config.log 2>&1
+    make -s -j"$jobs" ARCH=arm64 ${CROSS_ARGS[@]+"${CROSS_ARGS[@]}"} O=/build scripts/dtc/ >> /work/config.log 2>&1
     DTC=/build/scripts/dtc/dtc
     FDTOVERLAY=/build/scripts/dtc/fdtoverlay
     cpp -nostdinc -I"$VIEW/scripts/dtc/include-prefixes" -undef -D__DTS__ -x assembler-with-cpp \
@@ -703,9 +708,30 @@ if [ ! -f "$OUT/config-release-arm32" ]; then
     cp "$rc" "$OUT/config-release-arm32"
     echo ">>> release configuration pinned from $rc"
 fi
+for f in config-arm64.changes config-arm64.local config-arm64.gone config-arm64.new bootargs-overlay.dts bootargs-daily.dts initramfs-extra.list; do
+    if [ ! -f "$OUT/$f" ] && [ -f "$HERE/kernel/config/$f" ]; then
+        cp "$HERE/kernel/config/$f" "$OUT/$f"
+        echo ">>> seeded $f from $HERE/kernel/config/$f"
+    fi
+done
 for f in config-arm64.changes config-arm64.gone config-arm64.new bootargs-overlay.dts bootargs-daily.dts; do
     [ -f "$OUT/$f" ] || { echo "build-arm64.sh: $OUT/$f is missing" >&2; exit 1; }
 done
+if [ "$CONFIG_ONLY" = 0 ] && grep -qsE '^CONFIG_INITRAMFS_SOURCE=.*/work/initramfs-root' "$OUT/config-arm64.changes" "$OUT/config-arm64.local" 2>/dev/null; then
+    INITRAMFS_SRC="${T810_INITRAMFS_ROOT:-$(cd "$HERE/../.." && pwd)/omarchy-tab-s2-t810/arm64/rootfs/out/initramfs/root}"
+    if [ -f "$INITRAMFS_SRC/init" ]; then
+        if [ ! -f "$OUT/initramfs-root/init" ] || [ "$INITRAMFS_SRC/init" -nt "$OUT/initramfs-root/init" ]; then
+            rm -rf "$OUT/initramfs-root"
+            cp -a "$INITRAMFS_SRC" "$OUT/initramfs-root"
+            echo ">>> staged initramfs-root from $INITRAMFS_SRC"
+        fi
+    fi
+    if [ ! -f "$OUT/initramfs-root/init" ]; then
+        echo "build-arm64.sh: $OUT/initramfs-root/init is missing (required by CONFIG_INITRAMFS_SOURCE in config-arm64.local)" >&2
+        echo "build-arm64.sh: build it first with: bash $(cd "$HERE/../.." && pwd)/omarchy-tab-s2-t810/arm64/rootfs/initramfs/build-initramfs.sh" >&2
+        exit 1
+    fi
+fi
 
 # the release string of a published kernel to rebuild (T810_KERNEL_RELEASE): copied beside the
 # other inputs for the container, where nothing else of the host is seen
@@ -797,5 +823,5 @@ if [ "$CONFIG_ONLY" = 0 ]; then
                echo "build-arm64.sh: WARNING: the kernel release '$release' does not end in -g$head12: the kernel does not name its commit" >&2
            fi ;;
     esac
-    echo ">>> volume $VOLUME: $(docker run --rm "${DOCKER_PLAT[@]}" -v "$VOLUME:/build" "$IMAGE" du -sh /build | cut -f1)"
+    echo ">>> volume $VOLUME: $(docker run --rm --security-opt label=disable ${DOCKER_PLAT[@]+"${DOCKER_PLAT[@]}"} -v "$VOLUME:/build" "$IMAGE" du -sh /build | cut -f1)"
 fi
