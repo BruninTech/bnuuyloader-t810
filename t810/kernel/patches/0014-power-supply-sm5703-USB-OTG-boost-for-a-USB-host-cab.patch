@@ -265,10 +265,10 @@ index 6de472dc2..60493aabb 100644
  /*
 - * What shutdown and remove leave in the chip: float 4200 mV, 450 mA
 - * charge and input, charging on.  A later stage without this driver must
-- * never inherit 4390 mV or a stopped charger.
+- * never inherit 4350 mV or a stopped charger.
 + * What shutdown and remove leave in the chip: the VBUS boost off, then
 + * float 4200 mV, 450 mA charge and input, charging on.  A later stage
-+ * without this driver must never inherit 4390 mV, a stopped charger or
++ * without this driver must never inherit 4350 mV, a stopped charger or
 + * a boost still running.
   */
  static void sm5703_chg_set_safe_state(struct sm5703_chg *chg)
