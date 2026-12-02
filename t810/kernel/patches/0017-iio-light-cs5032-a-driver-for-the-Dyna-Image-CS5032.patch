@@ -33,7 +33,7 @@ new file mode 100644
 index 000000000..111111111
 --- /dev/null
 +++ b/Documentation/devicetree/bindings/iio/light/dyna,cs5032.yaml
-@@ -0,0 +1,42 @@
+@@ -0,0 +0,41 @@
 +# SPDX-License-Identifier: (GPL-2.0-only OR BSD-2-Clause)
 +%YAML 1.2
 +---
@@ -80,7 +80,7 @@ new file mode 100644
 index 000000000..111111111
 --- /dev/null
 +++ b/arch/arm64/boot/dts/exynos/exynos5433-gts210wifi-als.dtsi
-@@ -0,0 +1,25 @@
+@@ -0,0 +0,18 @@
 +// SPDX-License-Identifier: GPL-2.0
 +/*
 + * Samsung Galaxy Tab S2 9.7 Wi-Fi (SM-T810), 64-bit kernel: the ambient light
@@ -147,7 +147,7 @@ new file mode 100644
 index 000000000..111111111
 --- /dev/null
 +++ b/drivers/iio/light/cs5032.c
-@@ -0,0 +1,307 @@
+@@ -0,0 +0,320 @@
 +// SPDX-License-Identifier: GPL-2.0-or-later
 +/*
 + * Dyna Image CS5032 RGB+IR ambient light sensor

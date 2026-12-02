@@ -13,32 +13,30 @@ snd_soc_component_set_jack(). The headset microphone gets its widget and
 route, MICBIAS1 to IN2B, and a pin switch. The card's controls are "HP
 Jack" and "Headset Mic Jack".
 
-On the SM-T810, 2026-11-28: the card registers with both controls off
-when nothing is plugged, and an input device "wm1814 Headset". A plug was
-not tried yet.
+Ported from the SM-T715 patch onto the Wi-Fi-only SM-T810 gts210_wm1814.c
+(no AIF2 baseband DAI); awaiting first-boot verification on SM-T810.
 ---
- sound/soc/samsung/gts210_wm1814.c | 71 ++++++++++++++++++++++++++++++--
- 1 file changed, 68 insertions(+), 3 deletions(-)
+ sound/soc/samsung/gts210_wm1814.c | 66 ++++++++++++++++++++++++++++---
+ 1 file changed, 63 insertions(+), 3 deletions(-)
 
 diff --git a/sound/soc/samsung/gts210_wm1814.c b/sound/soc/samsung/gts210_wm1814.c
-index d033ff236..d640c30ce 100644
+index a02027db5..d640c30ce 100644
 --- a/sound/soc/samsung/gts210_wm1814.c
 +++ b/sound/soc/samsung/gts210_wm1814.c
-@@ -12,9 +12,10 @@
-  * file.  Implemented: the primary playback/capture link (codec AIF1), the
-  * speaker, headphone and main microphone paths, and the "baseband" link
-  * that carries call audio between the Shannon modem (CP) and codec AIF2
-- * without going through the AP.  Bluetooth SCO (AIF3), EAX/secondary
-- * links, sub/headset microphones, earpiece, HDMI and jack detection are
-- * left out.
-+ * without going through the AP.  The headset jack is detected by the
-+ * codec (MICD clamp and HPDET), which drives the "Headphones" and
-+ * "Headset Mic" pins.  Bluetooth SCO (AIF3), EAX/secondary links, the
-+ * sub microphone, earpiece and HDMI are left out.
-  *
-  * The baseband link is a codec-to-codec link, as in aries_wm8994.c and
-  * bells.c: the CP end is the "gts28-modem" DAI registered here, and DAPM
-@@ -30,6 +31,7 @@
+@@ -11,15 +11,17 @@
+  * mainline tm2_wm5110.c.  Line references below are to that downstream
+  * file.  Only the primary playback/capture link (codec AIF1) and the
+  * speaker, headphone and main microphone paths are implemented; AIF2,
+- * Bluetooth SCO (AIF3), EAX/secondary links, sub/headset microphones,
+- * earpiece, HDMI and jack detection are left out (SM-T810 is Wi-Fi-only
+- * with no cellular baseband).
++ * Bluetooth SCO (AIF3), EAX/secondary links, the sub microphone,
++ * earpiece and HDMI are left out (SM-T810 is Wi-Fi-only with no
++ * cellular baseband).  The headset jack is detected by the codec
++ * (MICD clamp and HPDET), which drives the "HP" and "Headset Mic" pins.
+  */
+ 
+ #include <linux/clk.h>
  #include <linux/module.h>
  #include <linux/of.h>
  #include <linux/platform_device.h>
@@ -46,9 +44,9 @@ index d033ff236..d640c30ce 100644
  #include <sound/pcm_params.h>
  #include <sound/soc.h>
  
-@@ -68,12 +70,29 @@ enum {
- 	GTS210_LINK_MODEM,
- };
+@@ -40,9 +42,26 @@
+  */
+ #define GTS28_SYSCLK_RATE	49152000U
  
 +/*
 + * What the codec reports on the jack.  SND_JACK_MECHANICAL is set as soon
@@ -69,15 +67,12 @@ index d033ff236..d640c30ce 100644
  struct gts210_machine_priv {
  	struct clk *mclk;
  	bool mclk_enabled;
- 	/* BIT(stream) of each modem DAI direction between hw_params and hw_free */
- 	unsigned int modem_streams;
- 	bool fll2_running;
 +	struct snd_soc_jack jack;
  };
  
  static struct snd_soc_component *gts210_codec_component(struct snd_soc_card *card)
-@@ -519,8 +538,25 @@ static const struct snd_soc_component_driver gts210_modem_component = {
- 	.num_dapm_routes	= ARRAY_SIZE(gts210_modem_routes),
+@@ -198,8 +217,25 @@
+ 	.hw_params = gts210_aif1_hw_params,
  };
  
 +/*
@@ -102,9 +97,9 @@ index d033ff236..d640c30ce 100644
  	struct snd_soc_pcm_runtime *rtd;
  	struct snd_soc_dai *aif1_dai;
  	int ret;
-@@ -580,6 +616,26 @@ static int gts210_late_probe(struct snd_soc_card *card)
- 	snd_soc_dapm_ignore_suspend(&card->dapm, "HP");
- 	snd_soc_dapm_ignore_suspend(&card->dapm, "Main Mic");
+@@ -225,6 +261,26 @@
+ 		return ret;
+ 	}
  
 +	/*
 +	 * The codec detects the headset itself (arizona-jack) once it is
@@ -129,15 +124,15 @@ index d033ff236..d640c30ce 100644
  	return 0;
  }
  
-@@ -588,6 +644,7 @@ static const struct snd_kcontrol_new gts210_controls[] = {
+@@ -233,6 +289,7 @@
  	SOC_DAPM_PIN_SWITCH("HP"),
  	SOC_DAPM_PIN_SWITCH("SPK"),
  	SOC_DAPM_PIN_SWITCH("Main Mic"),
 +	SOC_DAPM_PIN_SWITCH("Headset Mic"),
- 	SOC_DAPM_PIN_SWITCH("Modem RX"),
- 	SOC_DAPM_PIN_SWITCH("Modem TX"),
- 	SOC_ENUM_EXT("Modem Rate", gts210_modem_rate_enum,
-@@ -599,6 +656,7 @@ static const struct snd_soc_dapm_widget gts210_dapm_widgets[] = {
+ };
+ 
+ /* wm1814_dapm_widgets[], pacific_arizona.c:737-738, 743 */
+@@ -240,6 +297,7 @@
  	SND_SOC_DAPM_HP("HP", NULL),
  	SND_SOC_DAPM_SPK("SPK", NULL),
  	SND_SOC_DAPM_MIC("Main Mic", NULL),
@@ -145,7 +140,7 @@ index d033ff236..d640c30ce 100644
  };
  
  /* pacific_wm1814_dapm_routes[], pacific_arizona.c:861-872 */
-@@ -614,6 +672,13 @@ static const struct snd_soc_dapm_route gts210_dapm_routes[] = {
+@@ -255,6 +313,13 @@
  	/* SEL of the main mic is connected to GND */
  	{ "Main Mic", NULL, "MICBIAS2" },
  	{ "IN1BL", NULL, "Main Mic" },
@@ -161,4 +156,3 @@ index d033ff236..d640c30ce 100644
  /*
 -- 
 2.52.0
-
