@@ -323,6 +323,7 @@ if consequences:
 for s in GONE:
     if s not in rel:
         errors.append("%s is in config-arm64.gone but the release does not build it" % s)
+TOOLCHAIN_OPTIONAL_NEW = {"CC_CAN_LINK", "CC_CAN_LINK_STATIC"}
 for s, (value, _) in NEW.items():
     if s in rel:
         errors.append("%s is in config-arm64.new but the release already builds it %s" % (s, rel[s]))
@@ -330,7 +331,10 @@ for s, (value, _) in NEW.items():
         if s in fin:
             errors.append("%s should be removed again by our lines and is built %s" % (s, fin[s]))
     elif s not in plain:
-        errors.append("%s is in config-arm64.new but the plain translation does not build it" % s)
+        if s in TOOLCHAIN_OPTIONAL_NEW:
+            print("%s: absent under cross-compilation without target userspace libc (ok)" % s)
+        else:
+            errors.append("%s is in config-arm64.new but the plain translation does not build it" % s)
 
 # what must hold for this port
 MUST_Y = ["ARM64", "ARM64_4K_PAGES", "ARM64_VA_BITS_39", "ARM64_PA_BITS_48", "MODULES", "DEBUG_INFO_NONE", "ARCH_EXYNOS",
