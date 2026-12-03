@@ -32,7 +32,19 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-import build_ffree as bf  # noqa: E402
+try:
+    import build_ffree as bf  # noqa: E402
+    SLOT_SECTORS = bf.SLOT_SECTORS
+    SLOT_MAGIC = bf.SLOT_MAGIC
+    SLOT_HEADER_BYTES = bf.SLOT_HEADER_BYTES
+    KERNEL_AT = bf.KERNEL_AT
+    DTB_AT = bf.DTB_AT
+except ModuleNotFoundError:
+    SLOT_SECTORS = 131072
+    SLOT_MAGIC = 0x314B3854
+    SLOT_HEADER_BYTES = 0x1000
+    KERNEL_AT = 0x42000000
+    DTB_AT = 0x5F000000
 
 HEADER_WORDS = 0x0E          # 0x38 bytes: 0x30 hashed, then the hash itself
 
@@ -52,23 +64,23 @@ def make_slot(image: bytes, dtb: bytes, generation: int, corrupt: bool = False) 
         raise SystemExit("the device tree has no magic")
     image_pad = image + bytes(-len(image) % 512)
     dtb_pad = dtb + bytes(-len(dtb) % 512)
-    if 0x1000 + len(image_pad) + len(dtb_pad) > bf.SLOT_SECTORS * 512:
-        raise SystemExit(f"the kernel ({len(image)} bytes) and its tree do not fit a slot of {bf.SLOT_SECTORS * 512} bytes")
-    header = struct.pack("<12I", bf.SLOT_MAGIC, 1, generation & 0xFFFFFFFF, 0, len(image_pad), bf.KERNEL_AT, len(dtb_pad), bf.DTB_AT,
+    if 0x1000 + len(image_pad) + len(dtb_pad) > SLOT_SECTORS * 512:
+        raise SystemExit(f"the kernel ({len(image)} bytes) and its tree do not fit a slot of {SLOT_SECTORS * 512} bytes")
+    header = struct.pack("<12I", SLOT_MAGIC, 1, generation & 0xFFFFFFFF, 0, len(image_pad), KERNEL_AT, len(dtb_pad), DTB_AT,
                          *fnv1a(image_pad), *fnv1a(dtb_pad))
     header += struct.pack("<II", *fnv1a(header))
     if corrupt:   # after the hash, so that the header no longer says what the slot holds (until 2026-11-24 the
                   # byte was changed before the hash: the "corrupt" slot was a sound one, and a test of nothing)
         image_pad = image_pad[:0x20000] + bytes([image_pad[0x20000] ^ 0xFF]) + image_pad[0x20001:]
-    return header + bytes(bf.SLOT_HEADER_BYTES - len(header)) + image_pad + dtb_pad
+    return header + bytes(SLOT_HEADER_BYTES - len(header)) + image_pad + dtb_pad
 
 
 def read_slot(data: bytes) -> dict:
     """What a slot's header says (None if it is not one of ours)."""
-    if len(data) < bf.SLOT_HEADER_BYTES:
+    if len(data) < SLOT_HEADER_BYTES:
         return None
     words = struct.unpack_from("<14I", data)
-    if words[0] != bf.SLOT_MAGIC or words[1] != 1:
+    if words[0] != SLOT_MAGIC or words[1] != 1:
         return None
     if fnv1a(data[:0x30]) != (words[12], words[13]):
         return None
