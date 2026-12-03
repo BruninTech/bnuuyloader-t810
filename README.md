@@ -13,6 +13,20 @@ bootloader, early enough to switch the SoC to 64 bits and start a kernel of one'
 
 It is not affiliated with bnuuy, elkir0, Samsung, or Omarchy.
 
+> **Disclaimer:** This `SM-T810` (`gts210wifi`) port was fully AI-made (with Gemini 4 Neon inside Google Antigravity). Flash and test at your own risk — BruninTech is not responsible if it bricks your device.
+>
+> ```c
+> /*
+>  * Your warranty is now void.
+>  *
+>  * I am not responsible for bricked devices, dead SD cards,
+>  * thermonuclear war, or you getting fired because the alarm app failed. Please
+>  * do some research if you have any concerns about features included in this ROM
+>  * before flashing it! YOU are choosing to make these modifications, and if
+>  * you point the finger at me for messing up your device, I will laugh at you.
+>  */
+> ```
+
 <p align="center"><img src="t810/loader/art/splash-preview.png" width="230" alt="The boot screen: a white rabbit and a pale butterfly, centred on a black background"></p>
 
 *The boot screen. The tablet's own bootloader draws it before any kernel runs: the forged boot
@@ -209,7 +223,9 @@ I am not interested in being a shill for AI, if you are looking to promote this 
   [omarchy-tab-s2](https://github.com/elkir0/omarchy-tab-s2), whose architecture, loader design, and
   64-bit bring-up this `SM-T810` (`gts210wifi`) port adapts.
 
-Both upstream (`bnuuy`, `elkir0`) and this `SM-T810` port (`BruninTech`) were developed with AI
-coding agent assistance, with hardware addresses, register tables, panel timings, and binary offsets
-derived and verified against `T810XXS2DTK2`, LineageOS 18.1, `t810.pit`, and `stage1_tp.img`. What is
-taken from upstream, what is new, and the licence of every part: [CREDITS.md](CREDITS.md).
+Upstream (`bnuuy`, and the Galaxy Tab S2 `SM-T715` port by [elkir0](https://github.com/elkir0) with
+Claude Code) and this `SM-T810` (`gts210wifi`) port by [BruninTech](https://github.com/BruninTech)
+with Gemini 4 Neon inside Google Antigravity were developed with AI coding agent assistance, with
+hardware addresses, register tables, panel timings, and binary offsets derived and verified against
+`T810XXS2DTK2`, LineageOS 18.1, `t810.pit`, and `stage1_tp.img`. What is taken from upstream, what
+is new, and the licence of every part: [CREDITS.md](CREDITS.md).
