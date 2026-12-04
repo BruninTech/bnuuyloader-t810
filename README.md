@@ -40,7 +40,7 @@ logo covers the whole panel. The picture is the owner's.*
 | **A loader for every boot** | it lives in the `PARAM` partition (`7 MiB` extent inside `8 MiB` `mmcblk0p8`). It starts a 64-bit kernel from a slot of the `CACHE` partition (`T8K1` magic), checks what it starts, and hands back to S-Boot whenever it has nothing to start. |
 | **A boot screen** | the forged logo covers the full `2048x1536` landscape framebuffer. |
 | **A way back** | a failed attempt costs the next two boots; a lost loader is put back by the rescue in `BOOT`/`RECOVERY`, by itself. |
-| **A whole port, told** | the `t810/` loader, kernel patch series, tools, and porting/findings docs derived from `T810XXS2DTK2`, `t810.pit`, LineageOS 18.1, and `stage1_tp.img`. |
+| **A whole port, told** | the `t810/` loader, kernel patch series, tools, and porting/findings docs derived from `T810XXS2DTK2`, `t810.pit`, and LineageOS 18.1. |
 | **A turnkey install** | installer flow via [omarchy-tab-s2-t810](https://github.com/BruninTech/omarchy-tab-s2-t810) `boot/golden/` checks `T810XXS2DTK2` `PARAM` SHA-256 and builds `kboot-t810-splash` on-device ([t810/docs/GO-ARM64.md](t810/docs/GO-ARM64.md), section 1). |
 
 None of it would exist without bnuuy's work. The idea of entering through the boot logo, the
@@ -135,7 +135,7 @@ What can go wrong:
 | Bootloader & heap entry | Note 4 (`N910CXXS2DRI2`) -> `T715XXU2CRH1` forged heap head & free block | Rebuilt for `T810XXS2DTK2` `sboot.bin`: allocator `0x0204c7f0`, heap base `0x4601b000`, warm reset `0x0206008c`, storage reader `0x0206ba78` |
 | Finding the place in S-Boot | S-Boot signature in `scan_sboot.py` | Verified via `sboot_profile.py` (152,865 instructions) and `build_kboot.py --prod --verify` on `T810XXS2DTK2` |
 | Panel & Splash | `1440x2560` (Note 4) -> `1536x2048` (`T715` 8.0") | **`2048x1536`** landscape (`9.7"` `ANA38401` panel); `decode_and_draw` verified against `T810XXS2DTK2` |
-| Kernel & Hardware | `t715/` 19 patches (`CM36652`, Shannon LTE modem) | `t810/` 18 patches (`CS5032` ALS, Wi-Fi-only `WM1814` audio, 5870 mAh / 48-pt thermistor / 4350 mV, `stage1_tp.img` carry-overs, no modem) |
+| Kernel & Hardware | `t715/` 19 patches (`CM36652`, Shannon LTE modem) | `t810/` 18 patches (`CS5032` ALS, Wi-Fi-only `WM1814` audio, 5870 mAh / 48-pt thermistor / 4350 mV, no modem) |
 
 ## Releases
 
@@ -227,5 +227,5 @@ Upstream (`bnuuy`, and the Galaxy Tab S2 `SM-T715` port by [elkir0](https://gith
 Claude Code) and this `SM-T810` (`gts210wifi`) port by [BruninTech](https://github.com/BruninTech)
 with Gemini 4 Neon inside Google Antigravity were developed with AI coding agent assistance, with
 hardware addresses, register tables, panel timings, and binary offsets derived and verified against
-`T810XXS2DTK2`, LineageOS 18.1, `t810.pit`, and `stage1_tp.img`. What is taken from upstream, what
+`T810XXS2DTK2`, LineageOS 18.1, and `t810.pit`. What is taken from upstream, what
 is new, and the licence of every part: [CREDITS.md](CREDITS.md).

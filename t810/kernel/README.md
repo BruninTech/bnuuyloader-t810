@@ -9,7 +9,7 @@ Because the SM-T810 is Wi-Fi-only (confirmed by the absence of any CP image in `
 upstream patch `0009` (`modem_v1`) has been removed completely.
 
 > **Verification status:** Patch `0017` (`cs5032`) and all `gts210wifi` device-tree updates were
-> derived from the `T810XXS2DTK2` stock DTB, `t810.pit`, `stage1_tp.img`, and the LineageOS 18.1
+> derived from the `T810XXS2DTK2` stock DTB, `t810.pit`, and the LineageOS 18.1
 > kernel image (`cs5032` driver disassembly + Unicorn verification), and offline tooling checks pass.
 > Full kernel compilation and first-boot execution on the physical SM-T810 hardware remain pending.
 
